@@ -9,6 +9,7 @@ import { Modal } from './Modal'
 import { must, useConfirm, useMutation } from './feedback'
 import { EmptyState } from './ui'
 import { HoldingsImport } from './HoldingsImport'
+import { Tick, usePortfolio } from './LivePortfolio'
 
 type SortKey = 'ticker' | 'sector' | 'shares' | 'cost_basis' | 'dayChangePct' | 'value' | 'gainPct' | 'purchased_on'
 
@@ -66,7 +67,7 @@ function toCsv(rows: Position[]) {
   return [head.join(','), ...lines].join('\n')
 }
 
-export function HoldingsTable({ positions, hasValues, editableSectors, sectorOptions, canManageAll, showSector = true, title = 'Holdings', cash = 0, sync = null, canImport = false, spySince = {} }: {
+type HoldingsTableProps = {
   positions: Position[]
   hasValues: boolean
   editableSectors: string[]
@@ -80,7 +81,17 @@ export function HoldingsTable({ positions, hasValues, editableSectors, sectorOpt
   canImport?: boolean
   /** S&P 500 change since each holding was first bought, by id. */
   spySince?: Record<string, number>
-}) {
+}
+
+/** The holdings table with live prices, inside <LivePortfolio>. With `sector`,
+ *  only that sector's holdings (weights stay shares of the whole fund). */
+export function LiveHoldings({ sector, withCash = false, ...props }: Omit<HoldingsTableProps, 'positions' | 'hasValues' | 'cash'> & { sector?: string; withCash?: boolean }) {
+  const portfolio = usePortfolio()
+  const positions = useMemo(() => (sector ? portfolio.positions.filter(p => p.sector === sector) : portfolio.positions), [portfolio, sector])
+  return <HoldingsTable {...props} positions={positions} hasValues={portfolio.hasValues} cash={withCash ? portfolio.cash : 0} />
+}
+
+export function HoldingsTable({ positions, hasValues, editableSectors, sectorOptions, canManageAll, showSector = true, title = 'Holdings', cash = 0, sync = null, canImport = false, spySince = {} }: HoldingsTableProps) {
   const [filter, setFilter] = useState('All')
   const [sort, setSort] = useState<{ key: SortKey; asc: boolean }>({ key: hasValues ? 'value' : 'ticker', asc: !hasValues })
   const [editing, setEditing] = useState<Holding | 'new' | null>(null)
@@ -226,7 +237,7 @@ export function HoldingsTable({ positions, hasValues, editableSectors, sectorOpt
                       </td>
                       <td className="num hide-sm" title={bond ? 'Per $100 of face' : undefined}>{p.cost_basis === null ? '—' : bond ? num(p.cost_basis, 3) : money(p.cost_basis, true)}</td>
                       <td className="num hide-sm">
-                        <span title={bond ? 'Per $100 of face, from Fidelity' : undefined}>{p.price === null ? '—' : bond ? num(p.price, 3) : money(p.price, true)}</span>
+                        <span title={bond ? 'Per $100 of face, from Fidelity' : undefined}>{p.price === null ? '—' : bond ? num(p.price, 3) : <Tick value={p.price}>{money(p.price, true)}</Tick>}</span>
                         <span className="cell-sub">{p.ticker ? (p.priceSource === 'fidelity' ? 'Fidelity price' : <Change v={p.dayChangePct} />) : bond ? 'Fidelity price' : ''}</span>
                       </td>
                       <td className="num">
@@ -272,7 +283,7 @@ export function HoldingsTable({ positions, hasValues, editableSectors, sectorOpt
                   <td><div className="holding-name"><span className="holding-toggle" aria-hidden /><strong>Total</strong></div></td>
                   {showSector && <td className="hide-sm" />}
                   <td className="hide-sm" /><td className="hide-sm" /><td className="hide-sm" />
-                  <td className="num">{money(grand)}<span className="cell-sub">{`${((totals.weight + (showCash && grand ? cash / grand : 0)) * 100).toFixed(1)}%`}</span></td>
+                  <td className="num"><Tick value={grand} step={1}>{money(grand)}</Tick><span className="cell-sub">{`${((totals.weight + (showCash && grand ? cash / grand : 0)) * 100).toFixed(1)}%`}</span></td>
                   <td className="num"><Gain value={totals.gain} fraction={totals.gainPct} /></td>
                   <td className="hide-sm" /><td className="hide-sm" />
                 </tr>

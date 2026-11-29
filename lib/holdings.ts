@@ -4,10 +4,11 @@ import { createClient } from '@/lib/supabase/server'
 import { getHistory, getQuotes, type HistoryRange } from '@/lib/market'
 import { getSettings } from '@/lib/data'
 import { todayET } from '@/lib/format'
-import { buildPortfolio, type Position } from '@/lib/portfolio'
+import { buildPortfolio, type PortfolioSeed, type Position } from '@/lib/portfolio'
 import type { Holding } from '@/lib/types'
 
-/** Active holdings priced with live quotes, plus cash from settings. Cached per request. */
+/** Active holdings priced with live quotes, plus cash from settings. Cached per request.
+ *  `seed` goes to <LivePortfolio>, which keeps the numbers live in the browser. */
 export const loadPortfolio = cache(async () => {
   const supabase = await createClient()
   const [{ data }, settings] = await Promise.all([
@@ -17,11 +18,15 @@ export const loadPortfolio = cache(async () => {
   const holdings = (data ?? []) as Holding[]
   const quotes = await getQuotes(holdings.map(h => h.ticker))
   const sync = settings.portfolio.fidelity ?? null
+  const cash = settings.portfolio.cash
+  const options = { today: todayET(), fallbackPrices: sync?.prices }
+  const seed: PortfolioSeed = { holdings, quotes, cash, options }
   return {
     holdings,
     quotes,
-    portfolio: buildPortfolio(holdings, quotes, settings.portfolio.cash, { today: todayET(), fallbackPrices: sync?.prices }),
+    portfolio: buildPortfolio(holdings, quotes, cash, options),
     sync,
+    seed,
   }
 })
 

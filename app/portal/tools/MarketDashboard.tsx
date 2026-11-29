@@ -2,7 +2,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { CalendarDays, ChartCandlestick, Flame, Globe, Grid3x3, ListFilter, Wrench } from 'lucide-react'
 import type { Quote } from '@/lib/types'
-import { marketHours } from '@/lib/format'
+import { triedAll, useLiveQuotes, useLiveStatus } from '@/components/portal/live-quotes'
 
 const WATCHLIST = ['SPY', 'QQQ', 'DIA', 'IWM', 'VIX', 'TLT', 'GLD', 'USO']
 const SECTOR_ETFS = [
@@ -300,29 +300,11 @@ function TradingViewFinancials({ symbol }: { symbol: string }) {
 }
 
 function QuoteTable({ symbols, title, names }: { symbols: string[]; title: string; names?: Record<string, string> }) {
-  const [quotes, setQuotes] = useState<Quote[] | null>(null)
-
-  // Load now, then every minute while the market is open and the tab is visible.
-  useEffect(() => {
-    let last = 0
-    const load = () => {
-      last = Date.now()
-      fetch(`/api/quotes?symbols=${symbols.join(',')}`)
-        .then(r => r.json())
-        .then(d => setQuotes(prev => {
-          const next = symbols.map(s => d?.quotes?.[s]).filter(Boolean) as Quote[]
-          return next.length || !prev ? next : prev
-        }))
-        .catch(() => setQuotes(prev => prev ?? []))
-    }
-    load()
-    const id = window.setInterval(() => {
-      if (document.visibilityState === 'visible' && marketHours().refresh && Date.now() - last >= 60_000) load()
-    }, 10_000)
-    return () => window.clearInterval(id)
-  // symbols is a stable constant — safe to disable
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [])
+  // Loads now, then live every 10 seconds while the market is open (see live-quotes).
+  const live = useLiveQuotes(symbols)
+  useLiveStatus() // re-render when a fetch finishes, so "unavailable" can show
+  const found = symbols.map(s => live[s.toUpperCase()]).filter(Boolean) as Quote[]
+  const quotes = found.length ? found : triedAll(symbols) ? [] : null
 
   return (
     <section className="ui-card">

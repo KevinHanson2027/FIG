@@ -9,7 +9,8 @@ import { NoAccess, PageHeader, Tabs } from '@/components/portal/ui'
 import { SelectNav } from '@/components/portal/SelectNav'
 import { TaskManager } from '@/components/portal/TaskManager'
 import { AttendanceManager } from '@/components/portal/AttendanceManager'
-import { HoldingsTable } from '@/components/portal/HoldingsTable'
+import { LiveHoldings } from '@/components/portal/HoldingsTable'
+import { LivePortfolio } from '@/components/portal/LivePortfolio'
 import Roster, { type RosterRow } from './Roster'
 
 export const metadata = { title: 'Sector Team' }
@@ -97,10 +98,14 @@ export default async function TeamPage({ searchParams }: { searchParams: { secto
   }
 
   if (tab === 'holdings') {
-    const { portfolio } = await loadPortfolio()
-    body = <HoldingsTable title={`${sector} holdings`} positions={portfolio.positions.filter(p => p.sector === sector)} hasValues={portfolio.hasValues}
-      editableSectors={access.pmSectors} sectorOptions={sectors.filter(s => s.kind === 'investment').map(s => s.name)}
-      canManageAll={access.isAdmin || access.isPpgManager} showSector={false} />
+    const { seed } = await loadPortfolio()
+    body = (
+      <LivePortfolio seed={seed}>
+        <LiveHoldings title={`${sector} holdings`} sector={sector}
+          editableSectors={access.pmSectors} sectorOptions={sectors.filter(s => s.kind === 'investment').map(s => s.name)}
+          canManageAll={access.isAdmin || access.isPpgManager} showSector={false} />
+      </LivePortfolio>
+    )
   }
 
   return (

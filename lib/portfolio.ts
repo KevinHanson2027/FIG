@@ -18,6 +18,8 @@ export type Position = Holding & {
   priceSource: 'live' | 'fidelity' | null
   /** First bought today: today's change runs from the purchase price, as on Fidelity. */
   boughtToday: boolean
+  /** The stock's own move today, from yesterday's close (even if FIG bought it today). */
+  marketDayPct: number | null
 }
 
 export type SectorSlice = { sector: string; value: number; weight: number; count: number; dayChangePct: number | null }
@@ -50,6 +52,16 @@ export type PortfolioOptions = {
   today?: string
   /** Last known price by ticker (from the Fidelity import), used when a live quote is missing. */
   fallbackPrices?: Record<string, number>
+}
+
+/** Everything needed to price the portfolio again in the browser as live
+ *  quotes arrive (see LivePortfolio): the holdings, the quotes the server used
+ *  and the cash. */
+export type PortfolioSeed = {
+  holdings: Holding[]
+  quotes: Record<string, Quote>
+  cash: number
+  options: PortfolioOptions
 }
 
 export const PORTFOLIO_LEVEL = 'Portfolio-level'
@@ -109,6 +121,7 @@ export function buildPortfolio(holdings: Holding[], quotes: Record<string, Quote
       low52: q?.low52 ?? null,
       priceSource: ticker ? (q ? 'live' : quoted !== null ? 'fidelity' : null) : manual !== null ? 'fidelity' : null,
       boughtToday,
+      marketDayPct: q?.changePct ?? null,
     }
   })
 

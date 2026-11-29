@@ -1,62 +1,53 @@
 'use client'
-// Keeps portfolio numbers current while the page is open. During market hours
-// it re-renders the page with fresh prices every minute (server components
-// re-run; anything typed, sorted or expanded on the page stays as it is).
-// It pauses while the tab is hidden or a dialog is open.
-import { useCallback, useEffect, useRef, useState, useTransition } from 'react'
-import { useRouter } from 'next/navigation'
+// Status line for live prices: "● Live · 2:31:07 PM ET" while the market is
+// open, "Market closed · prices as of 4:00 PM ET" after. The prices themselves
+// update through live-quotes (every 10 seconds); the button fetches them now.
+import { useEffect, useState } from 'react'
 import { RefreshCw } from 'lucide-react'
-import { marketHours } from '@/lib/format'
+import { marketHours, priceTime } from '@/lib/format'
+import { refreshQuotes, useLiveStatus } from './live-quotes'
+import { useMaybePortfolio } from './LivePortfolio'
 
-const FRESH_MS = 20 * 60_000
+/** "Live" only while the newest price is at most this old. */
+const FRESH_MS = 5 * 60_000
 
-export function LivePrices({ quotedAt, asOf, every = 60, compact = false }: {
-  /** Newest quote time (ms since epoch). */
+export function LivePrices({ quotedAt, asOf, compact = false }: {
+  /** Newest quote time the server rendered with (ms since epoch). */
   quotedAt: number | null
-  /** That time as text, e.g. "2:31 PM ET" or "Fri 4:00 PM ET". */
+  /** That time as text from the server, e.g. "2:31 PM ET" or "Fri 4:00 PM ET". */
   asOf: string | null
-  /** Seconds between refreshes while the market is open. */
-  every?: number
   /** Just a dot (with the status as a tooltip), for small tiles. */
   compact?: boolean
 }) {
-  const router = useRouter()
-  const [pending, startTransition] = useTransition()
-  const [open, setOpen] = useState<boolean | null>(null)
-  const [now, setNow] = useState(0)
-  const last = useRef(0)
-
-  const refresh = useCallback(() => {
-    last.current = Date.now()
-    startTransition(() => router.refresh())
-  }, [router])
+  const status = useLiveStatus()
+  const portfolio = useMaybePortfolio()
+  const [clock, setClock] = useState<{ now: number; open: boolean } | null>(null)
+  const [manual, setManual] = useState(false)
 
   useEffect(() => {
-    last.current = Date.now()
-    const check = () => {
-      const hours = marketHours()
-      setOpen(hours.open)
-      setNow(Date.now())
-      if (!hours.refresh || document.visibilityState !== 'visible') return
-      if (document.querySelector('[role="dialog"]')) return
-      if (Date.now() - last.current >= every * 1000) refresh()
-    }
-    check()
-    const id = window.setInterval(check, 10_000)
-    document.addEventListener('visibilitychange', check)
-    return () => {
-      window.clearInterval(id)
-      document.removeEventListener('visibilitychange', check)
-    }
-  }, [every, refresh])
+    const update = () => setClock({ now: Date.now(), open: marketHours().open })
+    update()
+    const id = window.setInterval(update, 15_000)
+    return () => window.clearInterval(id)
+  }, [])
 
-  // Before the first check (and on the server) only the time is shown, so the
-  // server and browser render the same thing.
-  const live = open === true && quotedAt !== null && now - quotedAt < FRESH_MS
-  const text = !asOf ? 'Prices unavailable right now'
-    : live ? `Live · ${asOf}`
-    : open === false ? `Market closed · prices as of ${asOf}`
-    : `Prices as of ${asOf}`
+  // The newest holding's price time (inside <LivePortfolio>; indexes like the
+  // Nasdaq keep ticking after the close, so they don't count). Until the
+  // browser has fetched prices of its own (and on the server), the server's
+  // text is shown, so both render the same.
+  const newest = portfolio ? portfolio.quotedAt ?? 0 : Math.max(status.newest, quotedAt ?? 0)
+  const now = clock ? Math.max(clock.now, newest) : 0
+  const live = clock !== null && clock.open && newest > 0 && now - newest < FRESH_MS
+  const at = status.version > 0 && newest > 0 ? priceTime(newest, live) : asOf
+  const text = !at ? 'Prices unavailable right now'
+    : live ? `Live · ${at}`
+    : clock?.open === false ? `Market closed · prices as of ${at}`
+    : `Prices as of ${at}`
+
+  function refresh() {
+    setManual(true)
+    refreshQuotes().finally(() => setManual(false))
+  }
 
   if (compact) {
     return live ? <span className="live-dot" role="img" aria-label={text} title={text} /> : null
@@ -65,8 +56,8 @@ export function LivePrices({ quotedAt, asOf, every = 60, compact = false }: {
     <span className="live-prices">
       {live && <span className="live-dot" aria-hidden />}
       <span>{text}</span>
-      <button type="button" className="live-refresh" onClick={refresh} disabled={pending} aria-label="Refresh prices" title="Refresh prices">
-        <RefreshCw size={13} className={pending ? 'spin' : undefined} aria-hidden />
+      <button type="button" className="live-refresh" onClick={refresh} disabled={manual} aria-label="Refresh prices" title="Refresh prices">
+        <RefreshCw size={13} className={manual ? 'spin' : undefined} aria-hidden />
       </button>
     </span>
   )

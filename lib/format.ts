@@ -47,11 +47,12 @@ export function marketHours(now = new Date()) {
   }
 }
 
-/** When a price was set: "2:31 PM ET" today, otherwise "Fri 4:00 PM ET". */
-export function priceTime(ms: number | null | undefined) {
+/** When a price was set: "2:31 PM ET" today, otherwise "Fri 4:00 PM ET".
+ *  With `seconds`, "2:31:07 PM ET" (for prices that are updating live). */
+export function priceTime(ms: number | null | undefined, seconds = false) {
   if (!ms) return null
   const d = new Date(ms)
-  const time = d.toLocaleTimeString('en-US', { timeZone: TZ, hour: 'numeric', minute: '2-digit' })
+  const time = d.toLocaleTimeString('en-US', { timeZone: TZ, hour: 'numeric', minute: '2-digit', ...(seconds ? { second: '2-digit' } : {}) })
   const sameDay = new Intl.DateTimeFormat('en-CA', { timeZone: TZ }).format(d) === todayET()
   return sameDay ? `${time} ET` : `${d.toLocaleDateString('en-US', { timeZone: TZ, weekday: 'short' })} ${time} ET`
 }

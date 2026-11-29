@@ -8,18 +8,20 @@ import { loadPortfolio, sinceFirstBuy } from '@/lib/holdings'
 import { getNews } from '@/lib/market'
 import { getCalendar } from '@/lib/calendar'
 import { PORTFOLIO_LEVEL } from '@/lib/portfolio'
-import { day, money, priceTime, todayET } from '@/lib/format'
+import { day, priceTime, todayET } from '@/lib/format'
 import type { FidelitySync, Holding, Snapshot } from '@/lib/types'
 import { Card, EmptyState, Notice, PageHeader } from '@/components/portal/ui'
-import { BarList, LineChart, VIZ } from '@/components/portal/charts'
-import { HoldingsTable } from '@/components/portal/HoldingsTable'
-import { PortfolioHeatmap, type HeatItem } from '@/components/portal/PortfolioHeatmap'
+import { LineChart, VIZ } from '@/components/portal/charts'
+import { LiveHoldings } from '@/components/portal/HoldingsTable'
+import { LivePortfolioHeatmap } from '@/components/portal/PortfolioHeatmap'
 import { PortfolioCalendar, monthGrid } from '@/components/portal/PortfolioCalendar'
 import { PortfolioSnapshot, SnapshotSkeleton } from '@/components/portal/PortfolioSnapshot'
+import { AllocationBars } from '@/components/portal/SnapshotCard'
 import { NewsList } from '@/components/portal/NewsList'
 import { SelectNav } from '@/components/portal/SelectNav'
 import { PortfolioTabs } from '@/components/portal/SectionTabs'
 import { LivePrices } from '@/components/portal/LivePrices'
+import { LivePortfolio } from '@/components/portal/LivePortfolio'
 
 export const metadata = { title: 'Portfolio' }
 
@@ -40,7 +42,7 @@ const DAY = 86_400_000
 export default async function PortfolioPage({ searchParams }: { searchParams: { news?: string; tab?: string; month?: string } }) {
   const { member, access } = await requireMember()
   const tab: Tab = TABS.includes(searchParams.tab as Tab) ? (searchParams.tab as Tab) : 'overview'
-  const [{ portfolio, sync: lastSync }, sectors] = await Promise.all([loadPortfolio(), getSectors()])
+  const [{ portfolio, seed, sync: lastSync }, sectors] = await Promise.all([loadPortfolio(), getSectors()])
   const investment = sectors.filter(s => s.kind === 'investment').map(s => s.name)
   const canImport = access.canManagePpg
   const sync = syncInfo(lastSync)
@@ -69,7 +71,7 @@ export default async function PortfolioPage({ searchParams }: { searchParams: { 
     ])
     const sold = (soldRows ?? []) as SoldHolding[]
     return (
-      <>
+      <LivePortfolio seed={seed}>
         {header}
         {portfolio.missingShares > 0 && (
           <div style={{ marginBottom: 20 }}>
@@ -79,13 +81,11 @@ export default async function PortfolioPage({ searchParams }: { searchParams: { 
             </Notice>
           </div>
         )}
-        <HoldingsTable
-          positions={portfolio.positions}
-          hasValues={portfolio.hasValues}
+        <LiveHoldings
+          withCash
           editableSectors={access.pmSectors}
           sectorOptions={investment}
           canManageAll={access.isAdmin || access.isPpgManager}
-          cash={portfolio.cash}
           sync={sync}
           canImport={canImport}
           spySince={spySince}
@@ -113,20 +113,16 @@ export default async function PortfolioPage({ searchParams }: { searchParams: { 
             </div>
           </details>
         )}
-      </>
+      </LivePortfolio>
     )
   }
 
   if (tab === 'heatmap') {
-    const items: HeatItem[] = portfolio.positions.map(p => ({
-      id: p.id, label: p.ticker ?? p.name, name: p.name, sector: p.sector ?? PORTFOLIO_LEVEL,
-      value: p.value, weight: p.weight, day: p.dayChangePct, dayChange: p.dayChange, total: p.gainPct, cost: p.cost, gain: p.gain,
-    }))
     return (
-      <>
+      <LivePortfolio seed={seed}>
         {header}
-        <PortfolioHeatmap items={items} sized={portfolio.hasValues} />
-      </>
+        <LivePortfolioHeatmap />
+      </LivePortfolio>
     )
   }
 
@@ -161,7 +157,7 @@ export default async function PortfolioPage({ searchParams }: { searchParams: { 
   const newsSector = searchParams.news ?? (investment.includes(member.sector) ? member.sector : 'all')
 
   return (
-    <>
+    <LivePortfolio seed={seed}>
       {header}
 
       {portfolio.missingShares > 0 && canImport && (
@@ -173,7 +169,7 @@ export default async function PortfolioPage({ searchParams }: { searchParams: { 
       )}
 
       <Suspense fallback={<SnapshotSkeleton />}>
-        <PortfolioSnapshot portfolio={portfolio} snapshots={snapshots} settings={settings.portfolio} canEdit={access.canManagePpg} />
+        <PortfolioSnapshot snapshots={snapshots} settings={settings.portfolio} canEdit={access.canManagePpg} />
       </Suspense>
 
       <div className="ui-grid ui-grid-main" style={{ marginBottom: 20 }}>
@@ -197,13 +193,7 @@ export default async function PortfolioPage({ searchParams }: { searchParams: { 
           )}
         </Card>
         <Card title={<><PieChart size={18} /> Allocation</>} description={portfolio.hasValues ? 'Share of total value by sector' : 'Number of holdings by sector'}>
-          {portfolio.sectors.length === 0 ? (
-            <EmptyState title="No holdings yet" />
-          ) : portfolio.hasValues ? (
-            <BarList items={portfolio.sectors.map(s => ({ label: s.sector, value: s.weight * 100, note: money(s.value) }))} unit="percent" />
-          ) : (
-            <BarList items={portfolio.sectors.map(s => ({ label: s.sector, value: s.count }))} />
-          )}
+          <AllocationBars />
         </Card>
       </div>
 
@@ -219,7 +209,7 @@ export default async function PortfolioPage({ searchParams }: { searchParams: { 
           <PortfolioNews sector={newsSector} />
         </Suspense>
       </Card>
-    </>
+    </LivePortfolio>
   )
 }
 

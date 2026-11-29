@@ -10,7 +10,8 @@ import type { SecurityInfo } from '@/lib/fidelity'
 // the first person to open a page after a quiet spell saw prices from the
 // previous visit, sometimes days old. Now each server instance only remembers
 // a quote for a few seconds, enough to share one fetch between the parts of
-// a page and the people looking at it at the same moment.
+// a page and the people looking at it at the same moment. Open pages ask for
+// fresh prices every 10 seconds through /api/quotes (components/portal/live-quotes).
 
 const UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124 Safari/537.36'
 const HEADERS = { 'User-Agent': UA, Accept: 'application/json' }
@@ -40,12 +41,23 @@ function memory<T>(ttl: number, limit = 400) {
   }
 }
 
-const QUOTE_TTL = 15_000
+const QUOTE_TTL = 5_000
 const recentQuotes = memory<Quote>(QUOTE_TTL)
+/** The last good quote per symbol, used for a while if Yahoo stops answering. */
+const lastGood = memory<Quote>(15 * 60_000, 600)
+/** When Yahoo says "too many requests", leave it alone for a minute. */
+const REST_MS = 60_000
+let restUntil = 0
+const resting = () => Date.now() < restUntil
+function noteStatus(res: Response) {
+  if (res.status === 429) restUntil = Date.now() + REST_MS
+}
 
 /** Latest price and day change for up to hundreds of symbols (20 per request).
  *  A symbol Yahoo doesn't return is asked for again, then through the chart
- *  endpoint, so one bad response doesn't drop holdings out of the totals. */
+ *  endpoint, so one bad response doesn't drop holdings out of the totals. If
+ *  Yahoo is unreachable or rate-limiting, the last good quote (up to 15
+ *  minutes old, with its real time) is returned instead. */
 export async function getQuotes(symbols: (string | null | undefined)[]): Promise<Record<string, Quote>> {
   const unique = [...new Set(symbols.filter(Boolean).map(s => s!.trim().toUpperCase()))]
   if (unique.length === 0) return {}
@@ -56,18 +68,25 @@ export async function getQuotes(symbols: (string | null | undefined)[]): Promise
     if (hit) out[s] = hit
     else need.push(s)
   }
-  for (let attempt = 0; attempt < 2 && need.length; attempt++) {
+  const fetched: Record<string, Quote> = {}
+  for (let attempt = 0; attempt < 2 && need.length && !resting(); attempt++) {
     const parts = await Promise.all(chunk(need, 20).map(fetchSpark))
-    for (const part of parts) Object.assign(out, part)
-    need = need.filter(s => !out[s])
+    for (const part of parts) Object.assign(fetched, part)
+    need = need.filter(s => !fetched[s])
   }
-  if (need.length) {
+  if (need.length && !resting()) {
     const singles = await Promise.all(need.slice(0, 12).map(fetchChartQuote))
-    for (const q of singles) if (q) out[q.symbol] = q
+    for (const q of singles) if (q) fetched[q.symbol] = q
+  }
+  for (const [s, q] of Object.entries(fetched)) {
+    out[s] = q
+    recentQuotes.set(s, q)
+    lastGood.set(s, q)
   }
   for (const s of unique) {
-    const q = out[s]
-    if (q && !recentQuotes.get(s)) recentQuotes.set(s, q)
+    if (out[s]) continue
+    const old = lastGood.get(s)
+    if (old) out[s] = old
   }
   return out
 }
@@ -106,6 +125,7 @@ async function fetchSpark(symbols: string[]): Promise<Record<string, Quote>> {
   const url = `https://query1.finance.yahoo.com/v7/finance/spark?symbols=${encodeURIComponent(symbols.join(','))}&range=1d&interval=1d`
   try {
     const res = await fetch(url, { headers: HEADERS, cache: 'no-store' })
+    noteStatus(res)
     if (!res.ok) return {}
     const json = await res.json()
     const out: Record<string, Quote> = {}
@@ -126,6 +146,7 @@ async function fetchChartQuote(symbol: string): Promise<Quote | null> {
   const url = `https://query2.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(symbol)}?range=1d&interval=1d`
   try {
     const res = await fetch(url, { headers: HEADERS, cache: 'no-store' })
+    noteStatus(res)
     if (!res.ok) return null
     const meta = (await res.json())?.chart?.result?.[0]?.meta
     return meta ? quoteFrom(symbol, meta) : null
@@ -169,6 +190,67 @@ export async function getHistory(symbol: string, range: HistoryRange = '1y', pri
   } catch {
     return null
   }
+}
+
+const recentCloses = memory<History | 'none'>(6 * 3_600_000, 300)
+
+/** Daily closes (price only, split-adjusted) from `from` to today. Remembered 6 hours.
+ *  'none': Yahoo has no such symbol; null: it couldn't be reached. */
+async function closesSince(symbol: string, from: string): Promise<History | 'none' | null> {
+  const key = `${symbol.toUpperCase()}|${from}`
+  const hit = recentCloses.get(key)
+  if (hit) return hit
+  if (resting()) return null
+  const period1 = Math.floor(Date.parse(`${from}T00:00:00Z`) / 1000)
+  const period2 = Math.floor(Date.now() / 1000)
+  const url = `https://query2.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(symbol)}?period1=${period1}&period2=${period2}&interval=1d`
+  try {
+    const res = await fetch(url, { headers: HEADERS, cache: 'no-store' })
+    noteStatus(res)
+    if (res.status === 404) { recentCloses.set(key, 'none'); return 'none' }
+    if (!res.ok) return null
+    const result = (await res.json())?.chart?.result?.[0]
+    const stamps: number[] = result?.timestamp ?? []
+    const closes: (number | null)[] = result?.indicators?.quote?.[0]?.close ?? []
+    const history: History = { symbol: symbol.toUpperCase(), dates: [], closes: [] }
+    stamps.forEach((t, i) => {
+      const c = closes[i]
+      if (typeof c === 'number' && Number.isFinite(c)) {
+        history.dates.push(new Date(t * 1000).toISOString().slice(0, 10))
+        history.closes.push(c)
+      }
+    })
+    recentCloses.set(key, history.closes.length ? history : 'none')
+    return history.closes.length ? history : 'none'
+  } catch {
+    return null
+  }
+}
+
+/** Each symbol's close on (or just before) each of the given days; null when
+ *  its price history doesn't reach back that far. A few symbols at a time, so
+ *  Yahoo isn't hit with dozens of requests at once. */
+export async function getClosesOn<K extends string>(symbols: string[], days: Record<K, string>): Promise<Record<string, Partial<Record<K, number | null>>>> {
+  const entries = Object.entries(days) as [K, string][]
+  const earliest = entries.map(([, d]) => d).sort()[0]
+  if (!earliest) return {}
+  const from = new Date(Date.parse(`${earliest}T00:00:00Z`) - 10 * 86_400_000).toISOString().slice(0, 10)
+  const out: Record<string, Partial<Record<K, number | null>>> = {}
+  for (const batch of chunk([...new Set(symbols.map(s => s.trim().toUpperCase()))].filter(Boolean), 8)) {
+    await Promise.all(batch.map(async symbol => {
+      const history = await closesSince(symbol, from)
+      if (!history) return // couldn't be reached: left out, so the caller knows to ask again soon
+      const row: Partial<Record<K, number | null>> = {}
+      for (const [k, day] of entries) {
+        if (history === 'none') { row[k] = null; continue }
+        let close: number | null = null
+        for (let i = 0; i < history.dates.length && history.dates[i] <= day; i++) close = history.closes[i]
+        row[k] = close
+      }
+      out[symbol] = row
+    }))
+  }
+  return out
 }
 
 /** Name, sector and type for tickers new to the portfolio (Yahoo search). Cached a day. */
