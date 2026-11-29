@@ -582,6 +582,9 @@ a.portal-action:hover { border-color: #cfd2dc; box-shadow: var(--ui-shadow-2); }
 /* Market | Portfolio, then the time windows, in one row above the map. */
 .heatmap-controls { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; margin-bottom: 14px; }
 .heatmap-views button { padding: 0 16px; }
+.heatmap-arrange { margin-left: auto; }
+.heatmap-arrange button { padding: 0 14px; }
+.heatmap-empty { position: absolute; inset: 20px 0 0; display: grid; place-items: center; font-size: 0.85rem; color: var(--ui-muted); }
 .heatmap-modes { max-width: 100%; overflow-x: auto; scrollbar-width: none; }
 .heatmap-modes::-webkit-scrollbar { display: none; }
 .heatmap-modes button { flex: none; padding: 0 10px; }
@@ -590,7 +593,7 @@ a.portal-action:hover { border-color: #cfd2dc; box-shadow: var(--ui-shadow-2); }
   .heatmap-head { position: relative; }
   .heatmap-head > div:first-child { padding-right: 72px; }
   .heatmap-png { position: absolute; top: 12px; right: 12px; }
-  .heatmap-views { display: grid; grid-template-columns: 1fr 1fr; width: 100%; }
+  .heatmap-views, .heatmap-arrange { display: grid; grid-template-columns: 1fr 1fr; width: 100%; margin-left: 0; }
   .heatmap-modes { display: grid; grid-template-columns: repeat(4, 1fr); width: 100%; }
   .heatmap-modes button { padding: 0 2px; font-size: 0.78rem; white-space: nowrap; }
 }

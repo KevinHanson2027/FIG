@@ -4,12 +4,17 @@
 //   Market    — each stock's price change over the window, whenever FIG bought
 //               it, to see where the holdings have been trending.
 //   Portfolio — FIG's own returns: today's gain or loss, the window's return
-//               only if FIG held the stock for all of it, and since bought.
+//               only if FIG is known to have held the stock for all of it (with
+//               no purchase date on file, only since it was first recorded in
+//               the portal), and since bought.
 // Each tile also prints its change, so color is never the only cue; a tile
 // with nothing to show for the view (a window that began before FIG bought it,
 // no price history that far back) is striped. Returns run from the close at
 // the window's start to the live price, so they move with the market. "PNG"
 // saves the view on screen as an image.
+// Arrangement: Normal groups tiles by sector and sizes them by value; Winners &
+// Losers splits the map in half, gainers on one side and decliners on the
+// other, each sized by how big its return is.
 import { useEffect, useMemo, useRef, useState } from 'react'
 import Link from 'next/link'
 import { Download } from 'lucide-react'
@@ -27,7 +32,11 @@ export type HeatItem = {
   ticker: string | null
   /** Live price per share. */
   price: number | null
-  purchasedOn: string | null
+  /** The earliest day FIG is known to have held it: the purchase date, or if
+   *  none is on file, the day it first appeared in the portal. */
+  heldSince: string | null
+  /** heldSince is a real purchase date (not just when it was first recorded). */
+  dated: boolean
   value: number | null
   weight: number | null
   /** FIG's move today: from yesterday's close, or from the purchase if bought today. */
@@ -55,6 +64,12 @@ const MODES: { id: Mode; label: string }[] = [
 ]
 /** "Since bought" is about FIG's purchases, so only the Portfolio view has it. */
 const modesFor = (view: View) => (view === 'market' ? MODES.filter(m => m.id !== 'total') : MODES)
+
+type Arrange = 'normal' | 'split'
+const ARRANGES: { id: Arrange; label: string; hint: string }[] = [
+  { id: 'normal', label: 'Normal', hint: 'Grouped by sector, sized by value' },
+  { id: 'split', label: 'Winners & Losers', hint: 'Gainers on one side, decliners on the other, sized by how big the move is' },
+]
 
 /** Color steps per window: longer windows need wider bands. */
 const SCALE: Record<Mode, number[]> = {
@@ -103,8 +118,19 @@ function stripeNote(view: View, mode: Mode) {
   if (mode === 'day') return 'Striped: no live market price (bonds are priced from Fidelity).'
   if (mode === 'total') return 'Striped: no cost basis on record.'
   return view === 'portfolio'
-    ? 'Striped: FIG bought it after this window began, or its price history doesn’t reach back that far.'
+    ? 'Striped: FIG didn’t hold it for this whole window (or its purchase date isn’t on file), or there’s no price history that far back.'
     : 'Striped: no market price history that far back.'
+}
+
+/** What box size means, starting the description line. */
+function sizeText(split: boolean, stacked: boolean) {
+  if (!split) return 'Box size is the position’s value'
+  return `Winners ${stacked ? 'on top, losers below' : 'on the left, losers on the right'}; box size is how big each move is`
+}
+
+/** Winners & Losers leaves out holdings with no move for the window. */
+function hiddenNote(n: number) {
+  return `${n} holding${n === 1 ? '' : 's'} with no move here (n/a or unchanged) ${n === 1 ? 'isn’t' : 'aren’t'} shown.`
 }
 
 /** A holding's move in the chosen view and window, its dollar change, and why it has none. */
@@ -121,8 +147,17 @@ function moveOf(i: HeatItem, view: View, mode: Mode, bases: PeriodBases | null):
   }
   if (mode === 'total') return i.total !== null ? { v: i.total, change: i.gain, note: null } : none('No cost basis on record')
   if (!bases) return none(null)
-  // Portfolio: FIG's return only if it held the stock for the whole window.
-  if (view === 'portfolio' && i.purchasedOn && i.purchasedOn > bases.starts[mode]) return none(`Bought ${day(i.purchasedOn)}, after this window began`)
+  // Portfolio: FIG's return only for windows it's known to have held the stock
+  // for all of. Without a purchase date, that's since it first appeared in the
+  // portal; a missing date never counts as "held all along".
+  if (view === 'portfolio') {
+    if (!i.heldSince) return none('No purchase date on file')
+    if (i.heldSince > bases.starts[mode]) {
+      return none(i.dated
+        ? `Bought ${day(i.heldSince)}, after this window began`
+        : `No purchase date on file; first recorded ${day(i.heldSince)}, after this window began`)
+    }
+  }
   const base = bases.closes[i.ticker!.toUpperCase()]?.[mode]
   if (base === undefined) return none('Price history didn’t load')
   if (base === null || base <= 0) return none('No price history that far back')
@@ -130,12 +165,21 @@ function moveOf(i: HeatItem, view: View, mode: Mode, bases: PeriodBases | null):
   return fromValue(i.price / base - 1)
 }
 
-type Sector = { sector: string; items: HeatItem[]; value: number; move: number | null }
+/** A group of tiles: a sector, or (Winners & Losers) one of the two halves. */
+type Sector = { sector: string; label?: string; empty?: string; items: HeatItem[]; value: number; move: number | null }
 type Laid = Tile<Sector> & { head: number; tiles: Tile<HeatItem>[] }
 
-function layoutMap(sectors: Sector[], w: number, h: number, weightOf: (i: HeatItem) => number): Laid[] {
+/** Lays out the groups (sized by their value), or with `split`, as two equal
+ *  halves side by side ("columns") or stacked ("rows"). */
+function layoutMap(sectors: Sector[], w: number, h: number, weightOf: (i: HeatItem) => number, split?: 'columns' | 'rows'): Laid[] {
   if (!w || !h) return []
-  return squarify(sectors.map(s => ({ weight: s.value, data: s })), { x: 0, y: 0, w, h }).map(t => {
+  const GAP = 8
+  const boxes: Tile<Sector>[] = split
+    ? sectors.map((s, i) => split === 'columns'
+      ? { x: i * ((w + GAP) / 2), y: 0, w: (w - GAP) / 2, h, data: s }
+      : { x: 0, y: i * ((h + GAP) / 2), w, h: (h - GAP) / 2, data: s })
+    : squarify(sectors.map(s => ({ weight: s.value, data: s })), { x: 0, y: 0, w, h })
+  return boxes.map(t => {
     const head = t.h > 64 && t.w > 84 ? 20 : 0
     const inner = { x: t.x + 1, y: t.y + head + 1, w: Math.max(0, t.w - 2), h: Math.max(0, t.h - head - 2) }
     return { ...t, head, tiles: squarify(t.data.items.map(i => ({ weight: weightOf(i), data: i })), inner) }
@@ -158,7 +202,8 @@ export function LivePortfolioHeatmap() {
   const portfolio = usePortfolio()
   const items = useMemo(() => portfolio.positions.map((p): HeatItem => ({
     id: p.id, label: p.ticker ?? p.name, name: p.name, sector: p.sector ?? PORTFOLIO_LEVEL,
-    ticker: p.ticker, price: p.ticker ? p.price : null, purchasedOn: p.purchased_on,
+    ticker: p.ticker, price: p.ticker ? p.price : null,
+    heldSince: p.purchased_on ?? (p.created_at ? p.created_at.slice(0, 10) : null), dated: Boolean(p.purchased_on),
     value: p.value, weight: p.weight, day: p.dayChangePct, dayChange: p.dayChange, marketDay: p.marketDayPct,
     total: p.gainPct, cost: p.cost, gain: p.gain,
   })), [portfolio])
@@ -170,6 +215,7 @@ export function PortfolioHeatmap({ items, sized, quotedAt = null }: { items: Hea
   const [width, setWidth] = useState(0)
   const [view, setView] = useState<View>('market')
   const [mode, setMode] = useState<Mode>('day')
+  const [arrange, setArrange] = useState<Arrange>('normal')
   const [hover, setHover] = useState<{ id: string; x: number; y: number } | null>(null)
   const [loaded, setLoaded] = useState<{ key: string; data: PeriodBases } | null>(null)
   const [loading, setLoading] = useState<'idle' | 'loading' | 'error'>('idle')
@@ -208,16 +254,17 @@ export function PortfolioHeatmap({ items, sized, quotedAt = null }: { items: Hea
   const bases = loaded && loaded.key.endsWith(`|${symbols}`) ? loaded.data : null
 
   const height = width ? (width < 640 ? Math.round(width * 1.3) : Math.round(Math.min(640, Math.max(440, width * 0.56)))) : 0
-  const weightOf = (i: HeatItem) => (sized ? i.value ?? 0 : 1)
 
   const moves = useMemo(() => new Map(items.map(i => [i.id, moveOf(i, view, mode, bases)])), [items, view, mode, bases])
   const move = (i: HeatItem) => moves.get(i.id) ?? { v: null, change: null, note: null }
+  const ready = !period || Boolean(bases)
+  const split = arrange === 'split'
+  // Normal: sized by value. Winners & Losers: sized by how big the move is.
+  const weightOf = (i: HeatItem) => (split ? Math.abs(moves.get(i.id)?.v ?? 0) : sized ? i.value ?? 0 : 1)
 
   const sectors: Sector[] = useMemo(() => {
-    const map = new Map<string, HeatItem[]>()
-    for (const i of items) if (weightOf(i) > 0) map.set(i.sector, [...(map.get(i.sector) ?? []), i])
-    return [...map.entries()].map(([sector, list]) => {
-      // Dollar change over dollars at the start, for the holdings that have a move.
+    // Dollar change over dollars at the start, for the holdings that have a move.
+    const combined = (list: HeatItem[]) => {
       let change = 0, base = 0
       for (const i of list) {
         const m = moves.get(i.id)
@@ -225,18 +272,37 @@ export function PortfolioHeatmap({ items, sized, quotedAt = null }: { items: Hea
         change += m.change
         base += i.value - m.change
       }
-      return { sector, items: list, value: list.reduce((s, i) => s + weightOf(i), 0), move: base > 0 ? change / base : null }
-    })
-    // weightOf only depends on `sized`
+      return base > 0 ? change / base : null
+    }
+    const group = (sector: string, list: HeatItem[], extra: Partial<Sector> = {}): Sector =>
+      ({ sector, items: list, value: list.reduce((s, i) => s + weightOf(i), 0), move: combined(list), ...extra })
+    if (split) {
+      const winners = items.filter(i => (moves.get(i.id)?.v ?? 0) > 0)
+      const losers = items.filter(i => (moves.get(i.id)?.v ?? 0) < 0)
+      return [
+        group('Winners', winners, { label: `Winners · ${winners.length}`, empty: ready ? 'No gainers' : undefined }),
+        group('Losers', losers, { label: `Losers · ${losers.length}`, empty: ready ? 'No decliners' : undefined }),
+      ]
+    }
+    const map = new Map<string, HeatItem[]>()
+    for (const i of items) if (weightOf(i) > 0) map.set(i.sector, [...(map.get(i.sector) ?? []), i])
+    return [...map.entries()].map(([sector, list]) => group(sector, list))
+    // weightOf depends on `split`, `sized` and `moves`
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [items, moves, sized])
+  }, [items, moves, sized, split, ready])
 
+  // Winners & Losers: side by side, or stacked on a phone.
+  const splitDir = split ? (width && width < 640 ? 'rows' : 'columns') : undefined
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  const layout = useMemo(() => layoutMap(sectors, width, height, weightOf), [sectors, width, height])
+  const layout = useMemo(() => layoutMap(sectors, width, height, weightOf, splitDir), [sectors, width, height, splitDir])
 
   const shown = items.filter(i => weightOf(i) > 0)
   // Striped tiles (once the window's prices are in, so "loading" doesn't count).
-  const gray = !period || bases ? shown.filter(i => move(i).v === null).length : 0
+  const gray = !split && ready ? shown.filter(i => move(i).v === null).length : 0
+  // Winners & Losers leaves out holdings with no move (n/a, or exactly unchanged).
+  const hidden = split && ready ? items.filter(i => !move(i).v).length : 0
+  // Portfolio windows FIG can't vouch for because the purchase date is missing.
+  const undated = view === 'portfolio' && period && ready ? items.filter(i => move(i).note?.startsWith('No purchase date')).length : 0
   const tipItem = hover ? items.find(i => i.id === hover.id) ?? null : null
 
   function pickView(next: View) {
@@ -257,14 +323,14 @@ export function PortfolioHeatmap({ items, sized, quotedAt = null }: { items: Hea
     setSaving(true)
     try {
       const blob = await drawPng({
-        sectors, view, mode, weightOf, move, gray,
+        sectors, view, mode, split, weightOf, move, gray, hidden,
         font: getComputedStyle(box.current).fontFamily || 'sans-serif',
         asOf: priceTime(quotedAt), today: todayET(),
       })
       if (!blob) return
       const a = document.createElement('a')
       a.href = URL.createObjectURL(blob)
-      a.download = `fig-heatmap-${view}-${mode === 'day' ? 'today' : mode === 'total' ? 'since-bought' : mode.toLowerCase()}-${todayET()}.png`
+      a.download = `fig-heatmap-${view}-${mode === 'day' ? 'today' : mode === 'total' ? 'since-bought' : mode.toLowerCase()}${split ? '-winners-losers' : ''}-${todayET()}.png`
       a.click()
       setTimeout(() => URL.revokeObjectURL(a.href), 1000)
     } finally {
@@ -280,7 +346,7 @@ export function PortfolioHeatmap({ items, sized, quotedAt = null }: { items: Hea
       <div className="ui-card-head heatmap-head">
         <div style={{ minWidth: 0 }}>
           <h2>Holdings heatmap</h2>
-          <p>Box size is the position&apos;s value; color is {describe(view, mode)}.</p>
+          <p>{sizeText(split, splitDir === 'rows')}; color is {describe(view, mode)}.</p>
         </div>
         <button type="button" className="ui-btn ui-btn-ghost ui-btn-sm heatmap-png" onClick={savePng}
           disabled={saving || layout.length === 0 || (period && !bases)} title="Download this heatmap as a PNG image">
@@ -299,10 +365,22 @@ export function PortfolioHeatmap({ items, sized, quotedAt = null }: { items: Hea
               <button key={m.id} type="button" className={mode === m.id ? 'on' : ''} aria-pressed={mode === m.id} onClick={() => setMode(m.id)}>{m.label}</button>
             ))}
           </div>
+          <div className="ui-segmented heatmap-arrange" role="group" aria-label="Arrangement">
+            {ARRANGES.map(a => (
+              <button key={a.id} type="button" className={arrange === a.id ? 'on' : ''} aria-pressed={arrange === a.id} title={a.hint} onClick={() => setArrange(a.id)}>{a.label}</button>
+            ))}
+          </div>
         </div>
-        {!sized && (
+        {!sized && !split && (
           <p className="ui-hint" style={{ marginBottom: 10 }}>
             Boxes are all the same size until share counts are in. Use Update from Fidelity on the <Link href="/portal/portfolio?tab=holdings" className="ui-link">Holdings</Link> tab.
+          </p>
+        )}
+        {undated > 0 && (
+          <p className="ui-hint" style={{ marginBottom: 10 }}>
+            {undated} holding{undated === 1 ? ' has' : 's have'} no purchase date, so this view only counts {undated === 1 ? 'it' : 'them'} from when {undated === 1 ? 'it was' : 'they were'} first
+            recorded in the portal. Add dates with the pencil on the <Link href="/portal/portfolio?tab=holdings" className="ui-link">Holdings</Link> tab,
+            or drop Fidelity&apos;s activity history into Update from Fidelity.
           </p>
         )}
         {period && loading === 'loading' && !bases && <p className="ui-hint" style={{ marginBottom: 10 }}>Loading {modeLabel} returns…</p>}
@@ -317,10 +395,11 @@ export function PortfolioHeatmap({ items, sized, quotedAt = null }: { items: Hea
             <div key={s.data.sector} className="heatmap-sector" style={{ left: s.x, top: s.y, width: s.w, height: s.h }}>
               {s.head > 0 && (
                 <div className="heatmap-sector-head" style={{ height: s.head }}>
-                  <span>{s.data.sector}</span>
+                  <span>{s.data.label ?? s.data.sector}</span>
                   <span>{signed(s.data.move, 1)}</span>
                 </div>
               )}
+              {s.tiles.length === 0 && s.data.empty && <div className="heatmap-empty">{s.data.empty}</div>}
               {s.tiles.map(t => {
                 const m = move(t.data)
                 const c = colors(m.v, mode)
@@ -370,7 +449,8 @@ export function PortfolioHeatmap({ items, sized, quotedAt = null }: { items: Hea
         </div>
         <p className="ui-hint" style={{ marginTop: 8 }}>
           {gray > 0 && <>{stripeNote(view, mode)} </>}
-          Hover or tap a box for details. Cash and holdings without a value aren&apos;t shown. Full numbers are on the <Link href="/portal/portfolio?tab=holdings" className="ui-link">Holdings</Link> tab.
+          {hidden > 0 && <>{hiddenNote(hidden)} </>}
+          Hover or tap a box for details.{split ? ' ' : ' Cash and holdings without a value aren’t shown. '}Full numbers are on the <Link href="/portal/portfolio?tab=holdings" className="ui-link">Holdings</Link> tab.
         </p>
       </div>
     </section>
@@ -381,10 +461,12 @@ export function PortfolioHeatmap({ items, sized, quotedAt = null }: { items: Hea
 
 /** Draws the heatmap as it looks on screen (at a fixed 1200 px wide) onto a
  *  canvas: title, the boxes, the color scale and a footer. */
-async function drawPng({ sectors, view, mode, weightOf, move, gray, font, asOf, today }: {
+async function drawPng({ sectors, view, mode, split, weightOf, move, gray, hidden, font, asOf, today }: {
   sectors: Sector[]
   view: View
   mode: Mode
+  split: boolean
+  hidden: number
   weightOf: (i: HeatItem) => number
   move: (i: HeatItem) => Move
   gray: number
@@ -399,7 +481,7 @@ async function drawPng({ sectors, view, mode, weightOf, move, gray, font, asOf, 
   const paint = (c: string) => (c === INK ? ink : c === MUTED ? muted : c)
 
   const W = 1200, MAP_H = 660, PAD = 32, HEAD = 76, LEGEND = 26
-  const NOTE = gray > 0 ? 22 : 0
+  const NOTE = gray > 0 || hidden > 0 ? 22 : 0
   const H = PAD + HEAD + MAP_H + 16 + LEGEND + NOTE + 40
   const k = 2 // retina
   const canvas = document.createElement('canvas')
@@ -430,11 +512,12 @@ async function drawPng({ sectors, view, mode, weightOf, move, gray, font, asOf, 
   // Title and what the colors mean.
   ctx.fillStyle = ink
   ctx.font = `700 24px ${font}`
-  ctx.fillText(`FIG holdings heatmap · ${view === 'market' ? 'Market' : 'Portfolio'} view`, PAD, PAD + 24)
+  ctx.fillText(`FIG holdings heatmap · ${view === 'market' ? 'Market' : 'Portfolio'} view${split ? ' · Winners & Losers' : ''}`, PAD, PAD + 24)
   ctx.fillStyle = muted
   ctx.font = `500 14px ${font}`
   const when = `${day(today)}${asOf ? ` · prices as of ${asOf}` : ''}`
-  ctx.fillText(`Color is ${describe(view, mode)}; box size is the position's value · ${when}`, PAD, PAD + 50)
+  const size = sizeText(split, false)
+  ctx.fillText(`${size.charAt(0).toUpperCase()}${size.slice(1)}; color is ${describe(view, mode)} · ${when}`, PAD, PAD + 50)
 
   // The map.
   const top = PAD + HEAD
@@ -443,7 +526,7 @@ async function drawPng({ sectors, view, mode, weightOf, move, gray, font, asOf, 
     if (typeof ctx.roundRect === 'function') ctx.roundRect(x, y, w, h, r)
     else ctx.rect(x, y, w, h)
   }
-  for (const s of layoutMap(sectors, W, MAP_H, weightOf)) {
+  for (const s of layoutMap(sectors, W, MAP_H, weightOf, split ? 'columns' : undefined)) {
     const sx = PAD + s.x, sy = top + s.y
     if (s.head > 0) {
       ctx.save()
@@ -452,10 +535,19 @@ async function drawPng({ sectors, view, mode, weightOf, move, gray, font, asOf, 
       ctx.font = `700 11px ${font}`
       ctx.fillStyle = ink
       ctx.textAlign = 'left'
-      ctx.fillText(s.data.sector.toUpperCase(), sx + 6, sy + s.head / 2)
+      ctx.fillText((s.data.label ?? s.data.sector).toUpperCase(), sx + 6, sy + s.head / 2)
       ctx.fillStyle = muted
       ctx.textAlign = 'right'
       ctx.fillText(signed(s.data.move, 1), sx + s.w - 6, sy + s.head / 2)
+      ctx.restore()
+    }
+    if (s.tiles.length === 0 && s.data.empty) {
+      ctx.save()
+      ctx.fillStyle = muted
+      ctx.font = `500 15px ${font}`
+      ctx.textAlign = 'center'
+      ctx.textBaseline = 'middle'
+      ctx.fillText(s.data.empty, sx + s.w / 2, sy + s.h / 2)
       ctx.restore()
     }
     for (const t of s.tiles) {
@@ -513,6 +605,7 @@ async function drawPng({ sectors, view, mode, weightOf, move, gray, font, asOf, 
   ctx.font = `500 12px ${font}`
   ctx.fillStyle = muted
   if (gray > 0) ctx.fillText(stripeNote(view, mode), PAD, ly + LEGEND + 18)
+  else if (hidden > 0) ctx.fillText(hiddenNote(hidden), PAD, ly + LEGEND + 18)
   ctx.fillText('Fairfield Investment Group', PAD, H - PAD + 10)
 
   return new Promise(resolve => canvas.toBlob(resolve, 'image/png'))
