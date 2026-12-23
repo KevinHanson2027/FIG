@@ -26,7 +26,7 @@ export const metadata: Metadata = {
     template: '%s | Fairfield Investment Group',
     default: 'Fairfield Investment Group',
   },
-  description: "Fairfield University's premier student-run investment fund, established in 2013.",
+  description: "Fairfield University's premier student-run investment fund, established in 2005.",
   icons: { icon: '/Website Assets/FIG Favicon.png' },
 }
 

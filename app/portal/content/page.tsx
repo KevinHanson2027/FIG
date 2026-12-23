@@ -1,9 +1,10 @@
 import { requireMember } from '@/lib/auth'
 import { createClient } from '@/lib/supabase/server'
 import { PAGES, PPG_PAGES } from '@/lib/cms'
-import type { Report } from '@/lib/types'
+import type { Placement, Report } from '@/lib/types'
 import { NoAccess, PageHeader, Tabs } from '@/components/portal/ui'
 import PageEditor from './PageEditor'
+import PlacementsManager from './PlacementsManager'
 import ReportsManager from './ReportsManager'
 
 export const metadata = { title: 'Website Content' }
@@ -13,7 +14,12 @@ export default async function ContentPage({ searchParams }: { searchParams: { ta
   if (!access.canEditContent) return <NoAccess what="Website Content is for the Marketing team, the PPG manager and co-presidents." />
 
   const editable = access.canEditAllPages ? PAGES : PAGES.filter(p => PPG_PAGES.includes(p.slug))
-  const tab = searchParams.tab === 'reports' ? 'reports' : 'pages'
+  const tabs = [
+    { id: 'pages', label: 'Pages' },
+    ...(access.canEditAllPages ? [{ id: 'placements', label: 'Placements' }] : []),
+    { id: 'reports', label: 'Reports' },
+  ]
+  const tab = tabs.find(t => t.id === searchParams.tab)?.id ?? 'pages'
   const supabase = await createClient()
 
   let body: React.ReactNode
@@ -29,6 +35,9 @@ export default async function ContentPage({ searchParams }: { searchParams: { ta
         updatedAt={data?.updated_at ?? null}
       />
     )
+  } else if (tab === 'placements') {
+    const { data, error } = await supabase.from('placements').select('*')
+    body = <PlacementsManager placements={(data ?? []) as Placement[]} ready={!error} />
   } else {
     const { data } = await supabase.from('reports').select('*').order('period_date', { ascending: false, nullsFirst: false }).order('created_at', { ascending: false })
     body = <ReportsManager reports={(data ?? []) as Report[]} />
@@ -36,8 +45,8 @@ export default async function ContentPage({ searchParams }: { searchParams: { ta
 
   return (
     <>
-      <PageHeader title="Website Content" description="Edit the text, links and images on the public website, and publish reports. Changes go live as soon as you save." />
-      <Tabs basePath="/portal/content" active={tab} tabs={[{ id: 'pages', label: 'Pages' }, { id: 'reports', label: 'Reports' }]} />
+      <PageHeader title="Website Content" description="Edit the text, links and images on the public website, keep the placements list current, and publish reports. Changes go live as soon as you save." />
+      <Tabs basePath="/portal/content" active={tab} tabs={tabs} />
       {body}
     </>
   )

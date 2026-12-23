@@ -1,8 +1,9 @@
-// Tab bars for nav items that group several pages: My Work and Portfolio.
+// Tab bars for nav items that group several pages: Sector Workspace and Portfolio.
 import { createClient } from '@/lib/supabase/server'
 import { SubNav } from './ui'
 
-export async function WorkTabs({ active, memberId }: { active: 'tasks' | 'attendance' | 'interviews'; memberId: string }) {
+// Keep these pages in step with the Sector Workspace item's `match` in Shell.tsx.
+export async function SectorTabs({ active, memberId }: { active: 'overview' | 'tasks' | 'attendance' | 'resources' | 'interviews'; memberId: string }) {
   const supabase = await createClient()
   const [tasks, interviews] = await Promise.all([
     supabase.from('tasks').select('id', { count: 'exact', head: true }).eq('assigned_to', memberId).in('status', ['todo', 'in_progress']),
@@ -10,9 +11,11 @@ export async function WorkTabs({ active, memberId }: { active: 'tasks' | 'attend
   ])
   const ivs = interviews.data ?? []
   return (
-    <SubNav label="My Work" items={[
-      { href: '/portal/tasks', label: 'Tasks', active: active === 'tasks', count: tasks.count ?? 0 },
+    <SubNav label="Sector Workspace" items={[
+      { href: '/portal/sector', label: 'Overview', active: active === 'overview' },
+      { href: '/portal/tasks', label: 'Assignments', active: active === 'tasks', count: tasks.count ?? 0 },
       { href: '/portal/attendance', label: 'Attendance', active: active === 'attendance' },
+      { href: '/portal/resources', label: 'Resources', active: active === 'resources' },
       ...(ivs.length || active === 'interviews'
         ? [{ href: '/portal/interviews', label: 'Interviews', active: active === 'interviews', count: ivs.filter(i => i.status === 'scheduled').length }]
         : []),

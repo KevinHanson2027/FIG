@@ -3,12 +3,13 @@ import { useEffect, useRef, useState } from 'react'
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
 import {
-  Activity, ChartLine, ChevronsUpDown, FolderOpen, Globe, HeartHandshake, House, KeyRound, ListChecks,
-  LogOut, Menu as MenuIcon, ShieldCheck, SquarePen, UserPlus, UserRound, Users, X,
+  Activity, Briefcase, ChartLine, ChevronsUpDown, Globe, HeartHandshake, House, KeyRound,
+  LogOut, Menu as MenuIcon, MessageSquarePlus, ShieldCheck, SquarePen, UserPlus, UserRound, Users, X,
 } from 'lucide-react'
 import type { Access } from '@/lib/roles'
 import { Avatar } from './Avatar'
 import { FeedbackProvider } from './feedback'
+import { WebsiteFeedback } from './WebsiteFeedback'
 
 export type ShellBadges = { approvals: number; tasks: number; interviews: number; hasInterviews: boolean }
 
@@ -18,28 +19,33 @@ type NavSection = { label?: string; items: NavItem[] }
 
 const I = 18 // icon size
 
+/** The pages grouped under Sector Workspace (its tabs, in SectionTabs.tsx). */
+const SECTOR_WORKSPACE = ['/portal/sector', '/portal/tasks', '/portal/attendance', '/portal/resources', '/portal/interviews']
+
+// Everyone: Home, Portfolio, Sector Workspace, My Profile. Then a workspace
+// for each role the member holds, and the co-presidents' Control Panel last.
 function buildNav(access: Access, badges: ShellBadges): NavSection[] {
   const sections: NavSection[] = [{
     items: [
       { href: '/portal', label: 'Home', icon: <House size={I} />, exact: true },
       { href: '/portal/portfolio', label: 'Portfolio', icon: <ChartLine size={I} />, match: ['/portal/portfolio', '/portal/tools'] },
-      { href: '/portal/tasks', label: 'My Work', icon: <ListChecks size={I} />, count: badges.tasks + badges.interviews, match: ['/portal/tasks', '/portal/attendance', '/portal/interviews'] },
-      { href: '/portal/resources', label: 'Resources', icon: <FolderOpen size={I} /> },
+      { href: '/portal/sector', label: 'Sector Workspace', icon: <Briefcase size={I} />, count: badges.tasks + badges.interviews, match: SECTOR_WORKSPACE },
       { href: '/portal/profile', label: 'My Profile', icon: <UserRound size={I} />, match: ['/portal/profile', '/portal/account'] },
     ],
   }]
 
   const work: NavItem[] = []
   if (access.canManageTeams) {
-    const label = access.pmSectors.length === 1 && !access.isAdmin ? `${access.pmSectors[0]} Team` : 'Sector Teams'
-    work.push({ href: '/portal/team', label, icon: <Users size={I} /> })
+    work.push({ href: '/portal/team', label: access.isAdmin ? 'Sector Teams' : 'PM Workspace', icon: <Users size={I} /> })
   }
   if (access.hasPpg) work.push({ href: '/portal/ppg', label: 'Performance Group', icon: <Activity size={I} /> })
   if (access.canRecruit) work.push({ href: '/portal/recruiting', label: 'Recruiting', icon: <UserPlus size={I} /> })
   if (access.canEditContent) work.push({ href: '/portal/content', label: 'Website', icon: <SquarePen size={I} /> })
   if (access.canManageDonations) work.push({ href: '/portal/donors', label: 'Donor Relations', icon: <HeartHandshake size={I} />, tag: 'Beta' })
-  if (access.isAdmin) work.push({ href: '/portal/admin', label: 'Control Panel', icon: <ShieldCheck size={I} />, count: badges.approvals })
   if (work.length) sections.push({ label: 'Workspaces', items: work })
+  if (access.isAdmin) {
+    sections.push({ label: 'Co-Presidents', items: [{ href: '/portal/admin', label: 'Control Panel', icon: <ShieldCheck size={I} />, count: badges.approvals }] })
+  }
   return sections
 }
 
@@ -52,6 +58,7 @@ export function Shell({ member, access, badges, children }: {
   const pathname = usePathname()
   const [navOpen, setNavOpen] = useState(false)
   const [menuOpen, setMenuOpen] = useState(false)
+  const [feedbackOpen, setFeedbackOpen] = useState(false)
   const userRef = useRef<HTMLDivElement>(null)
   const sections = buildNav(access, badges)
 
@@ -108,6 +115,11 @@ export function Shell({ member, access, badges, children }: {
             ))}
           </nav>
 
+          <button type="button" className="portal-feedback-btn" onClick={() => { setNavOpen(false); setFeedbackOpen(true) }}>
+            <MessageSquarePlus size={I} />
+            <span>Website feedback</span>
+          </button>
+
           <div className="portal-user" ref={userRef}>
             {menuOpen && (
               <div className="ui-menu-panel" role="menu">
@@ -149,6 +161,7 @@ export function Shell({ member, access, badges, children }: {
           <main className="portal-content" id="main">{children}</main>
         </div>
       </div>
+      <WebsiteFeedback open={feedbackOpen} onClose={() => setFeedbackOpen(false)} />
     </FeedbackProvider>
   )
 }

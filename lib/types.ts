@@ -197,6 +197,32 @@ export type Report = {
   updated_at: string
 }
 
+/** Where a member or alum went (public Placements page). */
+export type Placement = {
+  id: string
+  /** Set when a member keeps their own entry; name and class follow their profile. */
+  member_id: string | null
+  name: string
+  class_year: number
+  role: string
+  company: string
+  sort_order: number
+  created_at: string
+  updated_at: string
+}
+
+export type FeedbackKind = 'bug' | 'change' | 'idea'
+
+export type SiteFeedback = {
+  id: string
+  member_id: string | null
+  kind: FeedbackKind
+  message: string
+  page: string | null
+  status: 'open' | 'done'
+  created_at: string
+}
+
 export type Audience = 'all' | 'sector' | 'ppg' | 'pm'
 
 export type Resource = {

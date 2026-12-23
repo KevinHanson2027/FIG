@@ -5,7 +5,6 @@ import { requireMember } from '@/lib/auth'
 import { createClient } from '@/lib/supabase/server'
 import { getSectors, getSettings } from '@/lib/data'
 import { loadPortfolio, sinceFirstBuy } from '@/lib/holdings'
-import { getNews } from '@/lib/market'
 import { getCalendar } from '@/lib/calendar'
 import { PORTFOLIO_LEVEL } from '@/lib/portfolio'
 import { day, priceTime, todayET } from '@/lib/format'
@@ -17,7 +16,7 @@ import { LivePortfolioHeatmap } from '@/components/portal/PortfolioHeatmap'
 import { PortfolioCalendar, monthGrid } from '@/components/portal/PortfolioCalendar'
 import { PortfolioSnapshot, SnapshotSkeleton } from '@/components/portal/PortfolioSnapshot'
 import { AllocationBars } from '@/components/portal/SnapshotCard'
-import { NewsList } from '@/components/portal/NewsList'
+import { ALL_SECTORS, PortfolioNews, newsOptions } from '@/components/portal/PortfolioNews'
 import { SelectNav } from '@/components/portal/SelectNav'
 import { PortfolioTabs } from '@/components/portal/SectionTabs'
 import { LivePrices } from '@/components/portal/LivePrices'
@@ -154,7 +153,9 @@ export default async function PortfolioPage({ searchParams }: { searchParams: { 
     getSettings(),
   ])
   const snapshots = (snapshotRows ?? []) as Snapshot[]
-  const newsSector = searchParams.news ?? (investment.includes(member.sector) ? member.sector : 'all')
+  const newsSector = searchParams.news && investment.includes(searchParams.news) ? searchParams.news
+    : searchParams.news === ALL_SECTORS ? ALL_SECTORS
+    : investment.includes(member.sector) ? member.sector : ALL_SECTORS
 
   return (
     <LivePortfolio seed={seed}>
@@ -199,10 +200,7 @@ export default async function PortfolioPage({ searchParams }: { searchParams: { 
 
       <Card
         title={<><Newspaper size={18} /> News</>}
-        actions={
-          <SelectNav param="news" value={newsSector} label="News for sector"
-            options={[{ value: 'all', label: 'Whole portfolio' }, ...investment.map(s => ({ value: s, label: s }))]} />
-        }
+        actions={<SelectNav param="news" value={newsSector} label="News for sector" options={newsOptions(investment)} />}
         tight
       >
         <Suspense key={newsSector} fallback={<div className="ui-skeleton" style={{ height: 240, margin: 20 }} />}>
@@ -216,13 +214,4 @@ export default async function PortfolioPage({ searchParams }: { searchParams: { 
 function indexSeries(values: (number | null)[]) {
   const base = values.find(v => v !== null && v > 0)
   return values.map(v => (v !== null && base ? (v / base) * 100 : null))
-}
-
-async function PortfolioNews({ sector }: { sector: string }) {
-  const [{ portfolio }, sectors] = await Promise.all([loadPortfolio(), getSectors()])
-  const pool = sector === 'all' ? portfolio.positions : portfolio.positions.filter(p => p.sector === sector)
-  const tickers = [...pool].sort((a, b) => (b.value ?? 0) - (a.value ?? 0)).map(p => p.ticker).filter(Boolean).slice(0, 10)
-  const bench = sectors.find(s => s.name === sector)?.benchmark
-  const news = await getNews(bench ? [...tickers, bench] : tickers, 8)
-  return <NewsList items={news} empty="No recent headlines for these holdings." />
 }

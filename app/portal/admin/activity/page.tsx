@@ -15,7 +15,7 @@ const AREAS: Record<string, { label: string; tables: string[] }> = {
   people: { label: 'Members & roles', tables: ['members_directory', 'member_roles'] },
   approvals: { label: 'Requests', tables: ['role_requests', 'profile_changes'] },
   portfolio: { label: 'Holdings', tables: ['holdings'] },
-  website: { label: 'Website', tables: ['page_content', 'reports'] },
+  website: { label: 'Website', tables: ['page_content', 'reports', 'placements'] },
   recruiting: { label: 'Recruiting', tables: ['candidates'] },
   money: { label: 'Donations & settings', tables: ['donations', 'settings'] },
 }
@@ -53,6 +53,7 @@ function describe(e: Entry): string {
       return `updated ${who} (${changed(d)})`
     case 'page_content': return `edited the ${who} page`
     case 'reports': return e.action === 'insert' ? `added report “${who}”` : e.action === 'delete' ? `deleted report “${who}”` : `updated report “${who}”`
+    case 'placements': return e.action === 'insert' ? `added placement ${who}` : e.action === 'delete' ? `removed placement ${who}` : `updated placement ${who}`
     case 'settings': return `changed ${who} settings`
     case 'donations': return e.action === 'insert' ? `recorded ${d.direction === 'in' ? 'a gift from' : 'a donation to'} ${who}` : `${e.action === 'delete' ? 'deleted' : 'edited'} a donation record (${who})`
     case 'candidates':

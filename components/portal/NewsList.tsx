@@ -13,6 +13,7 @@ export function NewsList({ items, empty = 'No recent headlines.' }: { items: New
             <div className="ui-list-main">
               <div className="ui-list-title ui-clamp-2" style={{ fontWeight: 600, lineHeight: 1.4 }}>{n.title}</div>
               <div className="ui-list-sub">
+                {n.symbol && <strong className="news-symbol">{n.symbol}</strong>}
                 {n.source}{n.publishedAt ? ` · ${relative(n.publishedAt)}` : ''}
               </div>
             </div>

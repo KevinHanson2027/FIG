@@ -4,8 +4,10 @@ import { assertAdmin } from '@/lib/auth'
 import { createClient } from '@/lib/supabase/server'
 import { createAdminClient, hasServiceRole } from '@/lib/supabase/admin'
 import { brandedEmail, isEmailConfigured, sendEmail } from '@/lib/email'
-import { deliverSignInLink, getOrigin, type LinkDelivery } from '@/lib/accounts'
-import { ACCESS_CODE_KEY, ACCESS_CODE_MIN, getAccessCode, hashCode, normalizeCode, type AccessCode } from '@/lib/accessCode'
+import { randomBytes } from 'node:crypto'
+import { deliverSignInLink, ensureMemberLink, getOrigin, type LinkDelivery } from '@/lib/accounts'
+import { ACCESS_CODE_KEY, ACCESS_CODE_MIN, PERSONAL_CODE_HOURS, getAccessCode, hashCode, normalizeCode, personalCode, type AccessCode } from '@/lib/accessCode'
+import { markResetHandled } from '@/lib/passwordResets'
 
 export type LinkResult = { ok: true; delivery: LinkDelivery } | { ok: false; error: string }
 
@@ -61,7 +63,7 @@ export async function approveMembers(memberIds: string[], withRoles: boolean): P
   const supabase = await createClient()
   const { data } = await supabase.from('members_directory').select('id, name, email, user_id, onboarded_at').in('id', memberIds).eq('status', 'pending')
   const result = { ok: true as const, approved: 0, emailed: 0, links: [] as { name: string; email: string; url: string }[], failed: [] as string[] }
-  // Without email, approved applicants sign in with the club code instead of a link.
+  // Without email, approved applicants sign in with the one-time password instead of a link.
   const useCode = !isEmailConfigured() && Boolean(await getAccessCode())
   for (const m of data ?? []) {
     const { error } = await supabase.rpc('approve_member', { p_member: m.id, p_with_roles: withRoles })
@@ -97,7 +99,7 @@ export async function approveMembers(memberIds: string[], withRoles: boolean): P
   return result
 }
 
-/** Sets the club's first sign-in code (null turns it off). Only a hash is
+/** Sets the semester's one-time password (null turns it off). Only a hash is
  *  stored, so co-presidents set a new one rather than look it up. */
 export async function setSignInCode(code: string | null): Promise<{ ok: true } | { ok: false; error: string }> {
   const viewer = await assertAdmin()
@@ -116,20 +118,69 @@ export async function setSignInCode(code: string | null): Promise<{ ok: true } |
   return { ok: true }
 }
 
-/** Lets a member who forgot their password choose a new one with the club
- *  code. Their current password keeps working until they do. */
-export async function resetMemberPassword(memberId: string): Promise<{ ok: true; codeOn: boolean } | { ok: false; error: string }> {
-  await assertAdmin()
+export type ResetResult =
+  | { ok: true; name: string; personalCode: string | null; codeOn: boolean }
+  | { ok: false; error: string }
+
+/** Lets a member who forgot their password choose a new one: they sign in
+ *  with the one-time password, then pick a password. Their current password
+ *  keeps working until they do. Co-presidents can't use the shared one-time
+ *  password, so they get a personal code instead, shown once to the
+ *  co-president who reset it. Clears their "Forgot password?" request. */
+export async function resetMemberPassword(memberId: string): Promise<ResetResult> {
+  const viewer = await assertAdmin()
   if (!hasServiceRole()) return { ok: false, error: NO_SERVICE_ROLE }
   const admin = createAdminClient()
-  const { data: m } = await admin.from('members_directory').select('user_id').eq('id', memberId).maybeSingle()
-  if (!m?.user_id) return { ok: false, error: "They haven't set up their account yet, so the club code already works for them." }
-  const { data: isAdmin } = await admin.from('member_roles').select('id').eq('member_id', memberId).eq('role', 'admin').limit(1).maybeSingle()
-  if (isAdmin) return { ok: false, error: "Co-presidents can't use the club code. See SETUP.md (Troubleshooting) to reset a co-president's password." }
-  const { data: u } = await admin.auth.admin.getUserById(m.user_id)
-  const { error } = await admin.auth.admin.updateUserById(m.user_id, { user_metadata: { ...(u.user?.user_metadata ?? {}), password_set: false } })
+  const { data: m } = await admin.from('members_directory').select('id, name, email, user_id').eq('id', memberId).maybeSingle()
+  if (!m) return { ok: false, error: 'That member is no longer on the roster.' }
+  if (m.id === viewer.member.id) return { ok: false, error: 'To change your own password, use My Profile → Password & sign-in.' }
+  const { data: adminRole } = await admin.from('member_roles').select('id').eq('member_id', memberId).eq('role', 'admin').limit(1).maybeSingle()
+  const done = async (personal: string | null) => {
+    if (m.email) await markResetHandled(m.email)
+    revalidatePath('/portal', 'layout')
+    return { ok: true as const, name: m.name as string, personalCode: personal, codeOn: personal !== null || Boolean(await getAccessCode()) }
+  }
+
+  if (!adminRole) {
+    // Not set up yet: the one-time password already works for them.
+    if (!m.user_id) return done(null)
+    const { data: u } = await admin.auth.admin.getUserById(m.user_id)
+    const { error } = await admin.auth.admin.updateUserById(m.user_id, { user_metadata: { ...(u.user?.user_metadata ?? {}), password_set: false } })
+    if (error) return { ok: false, error: error.message }
+    return done(null)
+  }
+
+  if (!m.email) return { ok: false, error: 'Add an email address for this co-president first (Members & roles).' }
+  const code = personalCode()
+  const meta = { password_set: false, reset_code: hashCode(code), reset_expires: new Date(Date.now() + PERSONAL_CODE_HOURS * 3_600_000).toISOString() }
+  let userId = m.user_id as string | null
+  if (!userId) {
+    // A new co-president who never signed in: create their login so the code has somewhere to live.
+    const created = await admin.auth.admin.createUser({ email: m.email, password: randomBytes(24).toString('base64url'), email_confirm: true, user_metadata: meta })
+    userId = created.data.user?.id ?? null
+    if (!userId) {
+      // A login from an earlier invite that was never linked.
+      const found = await admin.auth.admin.generateLink({ type: 'recovery', email: m.email })
+      userId = found.data.user?.id ?? null
+    }
+    if (!userId) return { ok: false, error: created.error?.message ?? 'Could not set up their login.' }
+    await ensureMemberLink(userId, m.email)
+  }
+  const { data: u } = await admin.auth.admin.getUserById(userId)
+  const { error } = await admin.auth.admin.updateUserById(userId, { user_metadata: { ...(u.user?.user_metadata ?? {}), ...meta } })
   if (error) return { ok: false, error: error.message }
-  return { ok: true, codeOn: Boolean(await getAccessCode()) }
+  return done(code)
+}
+
+/** Clears a "Forgot password?" request without resetting anything. */
+export async function dismissPasswordReset(memberId: string): Promise<{ ok: true } | { ok: false; error: string }> {
+  await assertAdmin()
+  const supabase = await createClient()
+  const { data: m } = await supabase.from('members_directory').select('email').eq('id', memberId).maybeSingle()
+  if (!m?.email) return { ok: false, error: 'That member is no longer on the roster.' }
+  await markResetHandled(m.email)
+  revalidatePath('/portal', 'layout')
+  return { ok: true }
 }
 
 /** Turn down an application: removes it (and its unused login) so the

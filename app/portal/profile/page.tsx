@@ -1,10 +1,11 @@
 import { requireMember } from '@/lib/auth'
 import { createClient } from '@/lib/supabase/server'
 import { getSectors } from '@/lib/data'
-import type { MemberInternal, ProfileChange, RoleRequest } from '@/lib/types'
+import type { MemberInternal, Placement, ProfileChange, RoleRequest } from '@/lib/types'
 import { PageHeader } from '@/components/portal/ui'
 import { ProfileTabs } from './ProfileTabs'
 import ProfileEditor from './ProfileEditor'
+import PlacementCard from './PlacementCard'
 import { PlansForm, RolesCard } from './forms'
 
 export const metadata = { title: 'My Profile' }
@@ -15,7 +16,11 @@ export default async function ProfilePage({ searchParams }: { searchParams: { ta
   const sectors = await getSectors()
   const slug = sectors.find(s => s.name === member.sector)?.slug
 
+  const supabase = await createClient()
+
   if (tab === 'profile') {
+    // No card until the placements table exists (schema v7).
+    const placementRes = await supabase.from('placements').select('*').eq('member_id', member.id).maybeSingle()
     return (
       <>
         <PageHeader title="My Profile" description="Edit how you appear on the FIG website. Changes go live when you publish." />
@@ -25,11 +30,16 @@ export default async function ProfilePage({ searchParams }: { searchParams: { ta
           sectorName={member.sector}
           publicUrl={member.is_public && slug ? `/members/${slug}/${member.id}` : null}
         />
+        {!placementRes.error && (
+          <PlacementCard
+            member={{ id: member.id, name: member.name, class_year: member.class_year }}
+            placement={(placementRes.data as Placement | null) ?? null}
+          />
+        )}
       </>
     )
   }
 
-  const supabase = await createClient()
   const [internalRes, sectorRes, requestsRes] = await Promise.all([
     supabase.from('member_internal').select('*').eq('member_id', member.id).maybeSingle(),
     supabase.from('profile_changes').select('*').eq('member_id', member.id).eq('status', 'pending').maybeSingle(),

@@ -4,13 +4,15 @@ This repo is the Fairfield Investment Group website **and** the member portal.
 Everything runs on free tiers: **Vercel** (hosting), **Supabase** (database, logins, file storage)
 and, optionally, a **Gmail** account for sending emails.
 
-- **Public site** — same look as before, plus a **Member Login** button (top right), a mobile
-  menu, and an **Apply now** button on Get Involved that opens the application form set in
+- **Public site** — Home, About, Holdings (with the portfolio reports), Members, Placements,
+  Resources and Get Involved, plus a **Member Login** button (top right), a mobile menu, and an
+  **Apply now** button on Get Involved that opens the application form set in
   Recruiting → Settings.
-- **Member portal** (`/portal`) — everyone gets their own login. Five sections for everyone
-  (Home, Portfolio, My Work, Resources, My Profile), plus a workspace for each role they hold.
+- **Member portal** (`/portal`) — everyone gets their own login. Four sections for everyone
+  (Home, Portfolio, Sector Workspace, My Profile), plus a workspace for each role they hold and a
+  **Website feedback** button at the bottom of the sidebar.
 - **Control Panel** (co-presidents) — one page with tabs: Inbox (approvals), Members & roles,
-  Settings (including graduation), Activity.
+  Website feedback, Settings (including graduation), Activity.
 
 Built to run itself year to year: the semester and recruiting cycle are worked out from the
 calendar, members keep their own profiles up to date, and new leaders request their roles.
@@ -57,6 +59,7 @@ Vercel → Project → **Settings → Environment Variables** (Production + Prev
 | `SUPABASE_SERVICE_ROLE_KEY` | Supabase → Project Settings → API Keys → **Secret keys** (starts with `sb_secret_`; on projects with the older keys, the **service_role** key). Server-only. Never share it or put it in code. |
 | `SITE_URL` | `https://www.fairfieldinvestmentgroup.org`, **Production only** (the address used in email links) |
 | `CRON_SECRET` | any long random string (protects the daily job) |
+| `SITE_OWNER_EMAIL` | optional: the email of whoever maintains the website code. **Website feedback** is emailed there (needs step 5). Separate several with commas. Without it, feedback is emailed to the co-presidents. |
 
 You can delete the old `ADMIN_KEY` and `MEMBER_KEY` — the shared passwords are gone.
 
@@ -68,10 +71,11 @@ You can delete the old `ADMIN_KEY` and `MEMBER_KEY` — the shared passwords are
    (⋯ → Send sign-in link).
 
 ### 5. Outgoing email (optional, free)
-Members sign in with the club code and their own password (see How people get in), so email
-isn't needed to get in. Setting it up adds **Forgot password?** links that members can use
-without a co-president, self sign-up for new members, and automatic application, interview
-and approval emails. Supabase's built-in email only reaches the project's own team, so the site
+Members sign in with the one-time password and then their own password (see How people get
+in), so email isn't needed to get in, and **Forgot password?** requests reach the Inbox either
+way. Setting it up adds an email alert to the co-presidents for each forgot-password request,
+self sign-up for new members, automatic application, interview and approval emails, and an email
+for each **Website feedback** request. Supabase's built-in email only reaches the project's own team, so the site
 sends these itself through a Gmail account.
 
 Easiest option — a shared FIG Gmail (e.g. `figportal@gmail.com`):
@@ -120,33 +124,44 @@ still edit their own sector's holdings with the pencil.
 
 ## How people get in
 
-**The club code.** Co-presidents choose it in **Control Panel → Settings → Club code** and share
-it at the first meeting. Only a scrambled copy is stored, so write it down. It never works for
-co-presidents, or for anyone who has already chosen a password, so knowing it doesn't let anyone
-into an account that's already set up.
+**The one-time password.** Co-presidents choose it in **Control Panel → Settings → One-time
+password**, change it each semester, and share it at the first meeting. Only a scrambled copy is
+stored, so write it down. It only works for members who haven't chosen a password yet or whose
+password was reset, and never for co-presidents, so knowing it doesn't let anyone into an
+account that's already set up.
 
-**Members, the first time:** **Member Login** → **First time signing in? Set up your account** →
-school email + the club code + a password they choose. Then a 2-minute setup: confirm sector and
-graduation year, pick roles (e.g. PPG), add a photo and bio, and share plans (abroad,
+**Members, the first time:** **Member Login** → Fairfield email + the one-time password in the
+password box → they're asked to choose their own password. Then a 2-minute setup: confirm sector
+and graduation year, pick roles (e.g. PPG), add a photo and bio, and share plans (abroad,
 leadership interest).
 
-**Members, every time after:** school email + their own password. They stay signed in on that
+**Members, every time after:** Fairfield email + their own password. They stay signed in on that
 device until they sign out, and their login lasts until they graduate.
 
-**Forgot password:** with email set up, **Forgot password?** emails them a sign-in link.
-Without it, a co-president opens **Control Panel → Members & roles → ⋯ → Reset password**,
-and the member chooses a new one under **First time signing in?** with the club code.
+**Forgot password:** the member clicks **Forgot password?** and enters their email. The request
+appears in **Control Panel → Inbox** (and the sidebar badge; co-presidents also get an email if
+email is set up). Click **Reset password**, then give them this semester's one-time password.
+They sign in with it and choose a new password. Their old password keeps working until they do.
+You can also reset anyone from **Members & roles → ⋯ → Reset password**.
+
+**Co-presidents** can't use the shared one-time password. Resetting a co-president gives you a
+personal 8-character code instead, shown once and good for 24 hours; give it to them in person or
+by text. This also works for a new co-president who has never signed in.
 
 **New members (not on the roster):** **Request access** on the login page (or self sign-up, if
-email is set up). Once a co-president approves them, they set up their account with the club
-code like everyone else. Co-presidents see one card per person in
+email is set up). Once a co-president approves them, they set up their account with the one-time
+password like everyone else. Co-presidents see one card per person in
 **Control Panel → Inbox** and click **Approve** (adds the roles they asked for; **Analyst only**
 skips them) or **Approve all**.
 
-**What needs a co-president:** new members, role requests and sector moves, all in the Inbox.
+**What needs a co-president:** password resets, new members, role requests and sector moves, all
+in the Inbox.
 Everything else is self-serve. Members edit their own name, photo, bio and LinkedIn under
 **My Profile**, which shows a live preview of their member card and bio page and goes live when
-they click **Publish**. Every change is recorded in **Control Panel → Activity**.
+they click **Publish**. Photos should be professional headshots from a FIG photo session or taken
+by Fairfield; the upload box says so. Members also add their internship or job under **My Profile
+→ Internship or job**, and it appears on the Placements page under their class. Every change is
+recorded in **Control Panel → Activity**.
 
 ## Roles
 
@@ -154,20 +169,20 @@ A member can have several. Everyone is an **Analyst**.
 
 | Role | Gets |
 |---|---|
-| Analyst (everyone) | Home (what needs you, sector holdings and news), Portfolio (overview, holdings, markets), My Work (tasks, attendance, interviews), Resources, My Profile, referrals |
+| Analyst (everyone) | Home (portfolio and market snapshot, today's biggest movers, portfolio news, each filterable by sector), Portfolio (overview, holdings, markets), Sector Workspace (what needs you, assignments, attendance, resources, interviews), My Profile, referrals |
 | Portfolio Manager | Sector Team: roster (attendance, abroad, leadership interest), assign tasks, take attendance, manage the sector's holdings, post to their sector |
 | PPG Member | Portfolio Performance Group: analytics (risk, technicals, correlation, sector vs ETF), PPG files and assignments |
-| PPG Manager | Everything PPG members get, plus assigning PPG work, PPG meetings, Update from Fidelity (holdings and cash), and editing the Holdings and Portfolio Reporting pages and reports |
-| Marketing | Website Content: edit text, links and images on every page; publish reports |
+| PPG Manager | Everything PPG members get, plus assigning PPG work, PPG meetings, Update from Fidelity (holdings and cash), and editing the Holdings page and its reports |
+| Marketing | Website Content: edit text, links and images on every page; keep the Placements list; publish reports |
 | Recruiting | Pipeline (referrals and candidates), interviews, the application form link |
 | Donor Relations *(beta)* | Gifts received, donations made, the 5% giving target, receipts to send |
 | Admin (Co-Presidents) | Everything, plus the Control Panel |
 
 ## Running the year
 
-- **New co-presidents:** at the start of your term, set a new club code (Control Panel →
-  Settings) and share it at your first meeting. The old code stops working; members who already
-  have a password aren't affected.
+- **Each semester:** set a new one-time password (Control Panel → Settings) and share it at
+  your first meeting. Settings reminds you when it's from last semester. The old one stops
+  working; members who already have a password aren't affected.
 - **Holdings:** after each trade, or at least monthly, download Fidelity's positions file and run
   **Portfolio → Holdings → Update from Fidelity**. Add the purchase date for anything new in the
   preview. The Holdings tab shows when the numbers are over a month old.
@@ -188,7 +203,16 @@ A member can have several. Everyone is an **Analyst**.
 - **Recruiting:** Recruiting → Settings holds the **application form link** (the Google Form
   behind the Apply button on Get Involved; leave it blank to use the built-in application).
   New candidates go into the current semester's cycle unless recruiting names one. Schedule interviews from a candidate's card;
-  interviewers fill in scorecards under **My Work → Interviews**.
+  interviewers fill in scorecards under **Sector Workspace → Interviews**.
+- **Placements:** the public Placements page lists internships and jobs by class (name, role,
+  company), newest class first, above the **Past Placements** logo wall. Members add their own
+  from My Profile. Marketing or a co-president can add the rest under **Website → Placements**:
+  **Add placement** for one, or **Paste a list** for a whole class straight from a spreadsheet
+  (columns Name, Role, Company; a `Class of 2027` line sets the class for the lines below it).
+- **Website feedback:** anyone can send a bug, change or idea from the sidebar. It's emailed to
+  `SITE_OWNER_EMAIL` (or the co-presidents) and listed in **Control Panel → Website feedback**,
+  where **Copy open feedback** copies every open request as plain text for whoever makes the
+  change. Mark each one **Done** once it's live.
 - **End of year (May):**
   1. Incoming leaders request their roles under **My Profile → Team, plans & roles**. Approve
      them in the **Inbox**, or assign roles directly in **Members & roles**.
@@ -196,7 +220,9 @@ A member can have several. Everyone is an **Analyst**.
      Click **Graduate**. They become alumni: hidden from the site, roles removed, profile kept.
      Graduate the outgoing co-presidents last, after the new ones are admins.
   3. Accepted recruits are added from the recruiting pipeline (or use Request access), then
-     set up their account with the club code.
+     set up their account with the one-time password.
+  4. Make sure the graduating class's placements are on the Placements page (Website →
+     Placements) before they graduate.
 
 **Ownership handoff (important):** the Supabase project, Vercel project, GitHub repo and FIG
 Gmail should be owned by a shared FIG account or passed to the incoming co-presidents each year.
@@ -213,16 +239,17 @@ Gmail should be owned by a shared FIG account or passed to the incoming co-presi
 
 - **“We couldn't find you on the roster”** — their sign-in email doesn't match an active member.
   Fix the email in Control Panel → Members & roles.
-- **A member forgot their password** — Members & roles → ⋯ → **Reset password**. They then use
-  **First time signing in?** with the club code to choose a new one.
-- **A co-president forgot their password** (the club code never works for co-presidents) — with
-  email set up, use **Forgot password?**. Without it, the repo owner deletes their login in
-  Supabase → Authentication → Users, then **Add user** with the same email, a new password and
-  **Auto Confirm User**. The new login links to their roster entry automatically.
+- **A member forgot their password** — they click **Forgot password?**; you reset them from the
+  Inbox and give them the one-time password. If no one-time password is set, set one first.
+- **A co-president forgot their password** — they click **Forgot password?**, and the other
+  co-president resets them from the Inbox and gives them the personal code. If no other
+  co-president can, the repo owner deletes their login in Supabase → Authentication → Users,
+  then **Add user** with the same email, a new password and **Auto Confirm User**. The new login
+  links to their roster entry automatically.
 - **“Request rate limit reached”** when a whole room signs in at once — wait a few minutes, or
   raise the sign-in limit in Supabase → Authentication → Rate Limits.
-- **Link expired or already used** — request a new one from the login page (or Members & roles →
-  ⋯ → Send sign-in link).
+- **Link expired or already used** — send a new one from Members & roles → ⋯ → Send sign-in
+  link, or have them sign in with their password.
 - **“Your changes could not be saved”** when publishing a profile — the database is behind the
   code. Run `supabase/schema.sql` again (step 1).
 - **No admins left** (shouldn't happen — the database blocks removing the last one). In the SQL
@@ -231,6 +258,9 @@ Gmail should be owned by a shared FIG account or passed to the incoming co-presi
 - **Member page shows “profiles are being updated”** — run `supabase/schema.sql` (step 1).
 - **Update from Fidelity says the database needs the latest update** — run `supabase/schema.sql`
   (step 1), then try again.
+- **Website → Placements, My Profile's internship box or Website feedback says the database needs
+  its latest update** — run `supabase/schema.sql` (step 1). Until then the Placements page shows
+  the Class of 2026 list.
 - **A dash instead of a number on the Overview or Calendar** — that source didn't answer (they're
   free public feeds). It fills in again on its own, usually within a few hours.
 - **A holding is listed twice after an import** (e.g. a bond entered by hand) — in the preview,

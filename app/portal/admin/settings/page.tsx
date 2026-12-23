@@ -68,7 +68,11 @@ export default async function SettingsPage() {
                 : keyStatus === 'rejected' ? "SUPABASE_SERVICE_ROLE_KEY is set, but Supabase didn't accept it. Copy the secret key again (step 3), then redeploy."
                 : 'Add SUPABASE_SERVICE_ROLE_KEY to send sign-in links (step 3).'} />
               <Check ok={siteUrlSet} label="Links in emails" help={siteUrlSet ? `Point to ${origin}.` : `Point to ${origin}. Add SITE_URL (step 3) to use your main address.`} />
-              <Check ok={email} label="Outgoing email" help={email ? 'Invites, password-reset links and recruiting emails send automatically.' : 'Optional. Members sign in with the club code and a password; email adds “Forgot password?” links and automatic emails (step 5).'} />
+              <Check ok={email} label="Outgoing email" help={email ? 'Invites, forgot-password alerts to co-presidents and recruiting emails send automatically.' : 'Optional. Members sign in with the one-time password and then their own password, and forgot-password requests still reach the Inbox. Email adds alerts and automatic emails (step 5).'} />
+              <Check ok={email && Boolean(process.env.SITE_OWNER_EMAIL)} label="Website feedback" help={
+                !email ? 'Feedback is saved under Control Panel → Website feedback. Set up outgoing email (step 5) to also email it.'
+                : process.env.SITE_OWNER_EMAIL ? 'Feedback is saved here and emailed to the website owner (SITE_OWNER_EMAIL).'
+                : 'Feedback is saved here and emailed to the co-presidents. Add SITE_OWNER_EMAIL (step 3) to send it to the website owner instead.'} />
               <Check ok={Boolean(process.env.CRON_SECRET)} label="Daily snapshot" help={process.env.CRON_SECRET ? 'Portfolio value is recorded every weekday evening and the database stays awake.' : 'Add CRON_SECRET so the daily job can run (step 6).'} />
               <Check ok={fidelityFresh} label="Holdings from Fidelity" help={
                 fidelityDate ? `Shares and cost basis as of ${fidelity?.label ?? fidelityDate}${fidelityFresh ? '.' : ', over a month ago.'} Portfolio → Holdings → Update from Fidelity.`

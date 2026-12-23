@@ -16,7 +16,11 @@ export type Section = { title: string; fields: Field[] }
 export type PageConfig = { slug: string; name: string; previewPath: string; sections: Section[] }
 
 /** Pages the PPG manager may edit (everything else is Marketing / admins). */
-export const PPG_PAGES = ['portfolio-reporting', 'holdings']
+export const PPG_PAGES = ['holdings']
+
+/** Founding (FIG Constitution): started in 2005, fund capital received April 2006. */
+const HISTORY_TEXT = 'Fairfield Investment Group was founded in 2005, and its fund received its first capital in April 2006. The group was established to bring together motivated students who share a passion for investing and understanding the dynamics of financial markets. Since its inception, Fairfield Investment Group has challenged students through collaboration and hands-on experience, helping prepare them for future careers in the finance industry.'
+const PLACEMENTS_TEXT = "FIG members represent Fairfield's most committed candidates for employment in finance. Our members and alumni have gone on to roles across investment banking, wealth management, capital markets, accounting, consulting and more."
 
 export const PAGES: PageConfig[] = [
   {
@@ -32,8 +36,8 @@ export const PAGES: PageConfig[] = [
       },
       {
         title: 'History Section', fields: [
-          { key: 'history_title', label: 'Title',     type: 'text',     default: 'Established in 2013' },
-          { key: 'history_text',  label: 'Paragraph', type: 'textarea', default: 'Fairfield Investment Group was founded in 2013 with $50,000 in seed money. The group was established to bring together motivated students who share a passion for investing and understanding the dynamics of financial markets. Since its inception, Fairfield Investment Group has challenged students through collaboration and hands-on experience, helping prepare them for future careers in the finance industry.' },
+          { key: 'history_title', label: 'Title',     type: 'text',     default: 'Established in 2005' },
+          { key: 'history_text',  label: 'Paragraph', type: 'textarea', default: HISTORY_TEXT },
         ],
       },
       {
@@ -52,6 +56,14 @@ export const PAGES: PageConfig[] = [
           { key: 'about_text',  label: 'Body',     type: 'textarea', default: "Discover the Fairfield Investment Group's mission, history, and vision. Learn how we provide unparalleled hands-on portfolio management experience, educational resources, and professional development opportunities to prepare students for successful careers in finance." },
           { key: 'about_btn',   label: 'Button',   type: 'text',     default: 'Learn More' },
           { key: 'about_image', label: 'Photo',    type: 'image',    default: '/Website Assets/Home/IEX Trip.jpeg' },
+        ],
+      },
+      {
+        title: 'Placements Section', fields: [
+          { key: 'placements_title', label: 'Heading', type: 'text',     default: 'Our Placements' },
+          { key: 'placements_text',  label: 'Body',    type: 'textarea', default: 'See where FIG members and alumni work, class by class, from wealth management and capital markets to accounting, consulting and sales.' },
+          { key: 'placements_btn',   label: 'Button',  type: 'text',     default: 'See Placements' },
+          { key: 'placements_image', label: 'Image',   type: 'image',    default: '/Website Assets/About/Our Placements.png' },
         ],
       },
       {
@@ -86,7 +98,7 @@ export const PAGES: PageConfig[] = [
       {
         title: 'Hero Banner', fields: [
           { key: 'hero_image',    label: 'Hero Image',    type: 'image', default: '/Website Assets/About/Serious Group Photo.png' },
-          { key: 'hero_title',    label: 'Hero Title',    type: 'text',  default: 'Established in 2013' },
+          { key: 'hero_title',    label: 'Hero Title',    type: 'text',  default: 'Established in 2005' },
           { key: 'hero_subtitle', label: 'Hero Subtitle', type: 'text',  default: 'Educating Fairfield students through real investing experience and financial leadership.' },
         ],
       },
@@ -121,27 +133,41 @@ export const PAGES: PageConfig[] = [
         ],
       },
       {
-        title: 'Our Placements', fields: [
+        title: 'Placements Teaser', fields: [
           { key: 'placements_title', label: 'Heading',     type: 'text',     default: 'Our Placements' },
-          { key: 'placements_text',  label: 'Description', type: 'textarea', default: "FIG members represent Fairfield's most committed candidates for employment in finance. This section highlights our members' dedication and success in securing roles across top firms in investment banking, wealth management, and consulting." },
-          { key: 'placements_image', label: 'Image',       type: 'image',    default: '/Website Assets/About/Our Placements.png' },
-          { key: 'placements_class', label: 'Class Label', type: 'text',     default: 'Class of 2026' },
-          {
-            key: 'placements_list', label: 'Placement List (one per line)', type: 'textarea',
-            hint: 'One placement per line, e.g.:  Sara Wentland - Debt Capital Markets Analyst, Bank of America',
-            default: `Sara Wentland - Debt Capital Markets Analyst, Bank of America
-Matthew Byrnes - Wealth Management Intern, UBS
-Andrew Burke - Marketing/Sales Analyst, REX Financial
-Natalia Adamski - Real Estate & Private Markets Summer Analyst, UBS
-Kelsey Volker - Investment and Sales Analyst, PGIM Investments
-Lila Sullivan - Relationship Manager, MONECO Advisors
-Matthew Celentano - Audit Intern, Forvis Mazars
-Thomas Healey - Expert Services Analyst, Kroll
-Paul Knieriem - Financial Advisor, Equitable Advisors
-Brian Burke - Teaching Assistant Intern, Knopman Marks
-Margaux Doran - Wealth Management Intern, UBS
-Caleb Birchem - Sales Development Representative, GreenIRR`,
-          },
+          { key: 'placements_text',  label: 'Description', type: 'textarea', default: PLACEMENTS_TEXT, hint: 'The full list is on the Placements page.' },
+          { key: 'placements_btn',   label: 'Button',      type: 'text',     default: 'See Our Placements' },
+        ],
+      },
+    ],
+  },
+  {
+    slug: 'placements', name: 'Placements', previewPath: '/placements',
+    sections: [
+      {
+        title: 'Hero Banner', fields: [
+          { key: 'hero_image',    label: 'Hero Image',    type: 'image', default: '/Website Assets/Group Photos/Smiling Group Photo %232.JPG' },
+          { key: 'hero_title',    label: 'Hero Title',    type: 'text',  default: 'Placements' },
+          { key: 'hero_subtitle', label: 'Hero Subtitle', type: 'text',  default: 'Where FIG members and alumni are building their careers.' },
+        ],
+      },
+      {
+        title: 'Introduction', fields: [
+          { key: 'intro_title', label: 'Heading',   type: 'text',     default: 'Our Placements' },
+          { key: 'intro_text',  label: 'Paragraph', type: 'textarea', default: PLACEMENTS_TEXT },
+        ],
+      },
+      {
+        title: 'Past Placements', fields: [
+          { key: 'past_title', label: 'Heading',   type: 'text',     default: 'Past Placements' },
+          { key: 'past_text',  label: 'Paragraph', type: 'textarea', default: 'Firms where FIG alumni have worked and interned.' },
+          { key: 'past_image', label: 'Firm logos', type: 'image',   default: '/Website Assets/About/Our Placements.png' },
+        ],
+      },
+      {
+        title: 'Call to Action', fields: [
+          { key: 'cta_title', label: 'Heading', type: 'text', default: 'Start your career with FIG' },
+          { key: 'cta_btn',   label: 'Button',  type: 'text', default: 'Get Involved', hint: 'Links to the Get Involved page.' },
         ],
       },
     ],
@@ -173,16 +199,9 @@ Caleb Birchem - Sales Development Representative, GreenIRR`,
           },
         ],
       },
-    ],
-  },
-  {
-    slug: 'portfolio-reporting', name: 'Portfolio Reporting', previewPath: '/portfolio-reporting',
-    sections: [
       {
-        title: 'Hero Banner', fields: [
-          { key: 'hero_image', label: 'Hero Image', type: 'image', default: '/Website Assets/Home/Dolan.jpeg' },
-          { key: 'hero_title', label: 'Hero Title', type: 'text',  default: 'Portfolio Reporting' },
-          { key: 'section_title', label: 'Section Heading', type: 'text', default: 'Quarterly & Annual Reports' },
+        title: 'Reports', fields: [
+          { key: 'reports_title', label: 'Section Heading', type: 'text', default: 'Portfolio Reports', hint: 'Shown under the holdings when at least one report is published (Website Content → Reports).' },
         ],
       },
     ],

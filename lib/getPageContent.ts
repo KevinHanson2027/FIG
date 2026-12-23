@@ -1,4 +1,15 @@
 import { createClient } from '@/lib/supabase/server'
+import { PAGES } from '@/lib/cms'
+
+/** A page's text: what Marketing saved, else the default in lib/cms.ts,
+ *  else the fallback given at the call site. */
+export async function getPageText(slug: string) {
+  const db = await getPageContent(slug)
+  const defaults: Record<string, string> = Object.fromEntries(
+    (PAGES.find(p => p.slug === slug)?.sections ?? []).flatMap(s => s.fields.map(f => [f.key, f.default])),
+  )
+  return (key: string, fallback = '') => db[key] || defaults[key] || fallback
+}
 
 export async function getPageContent(slug: string): Promise<Record<string, string>> {
   try {

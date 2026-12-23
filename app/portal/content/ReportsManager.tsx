@@ -31,7 +31,7 @@ export default function ReportsManager({ reports }: { reports: Report[] }) {
   }
 
   async function remove(r: Report) {
-    if (!(await confirm({ title: `Delete "${r.title}"?`, body: 'It disappears from the Portfolio Reporting page.', confirmLabel: 'Delete', danger: true }))) return
+    if (!(await confirm({ title: `Delete "${r.title}"?`, body: 'It disappears from the Holdings page.', confirmLabel: 'Delete', danger: true }))) return
     await run(async () => {
       const supabase = createClient()
       const path = bucketPath(r.file_url)
@@ -43,7 +43,7 @@ export default function ReportsManager({ reports }: { reports: Report[] }) {
   return (
     <section className="ui-card">
       <div className="ui-card-head">
-        <div><h2><FileText size={18} /> Reports</h2><p>Shown on the public Portfolio Reporting page, newest first.</p></div>
+        <div><h2><FileText size={18} /> Reports</h2><p>Shown at the bottom of the public Holdings page, newest first.</p></div>
         <button type="button" className="ui-btn ui-btn-primary ui-btn-sm" onClick={() => setEditing('new')}><Plus size={15} /> Add report</button>
       </div>
       {reports.length === 0 ? (

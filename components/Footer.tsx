@@ -12,7 +12,7 @@ export default function Footer() {
           <Link href="/">Home</Link>
           <Link href="/about">About</Link>
           <Link href="/holdings">Holdings</Link>
-          <Link href="/portfolio-reporting">Portfolio Reporting</Link>
+          <Link href="/placements">Placements</Link>
           <Link href="/members/executive-board">Board</Link>
         </div>
         <div className="footer-column">

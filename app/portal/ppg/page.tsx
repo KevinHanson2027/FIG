@@ -62,7 +62,7 @@ export default async function PpgPage({ searchParams }: { searchParams: { tab?: 
       const { data } = await supabase.from('tasks').select('*').eq('team', 'ppg').eq('assigned_to', member.id).neq('status', 'done').order('due_date')
       const mine = (data ?? []) as Task[]
       body = (
-        <Card title="My PPG assignments" actions={<Link href="/portal/tasks" className="ui-btn ui-btn-secondary ui-btn-sm">Open My Work</Link>} tight>
+        <Card title="My PPG assignments" actions={<Link href="/portal/tasks" className="ui-btn ui-btn-secondary ui-btn-sm">Open assignments</Link>} tight>
           {mine.length === 0 ? <EmptyState title="No open PPG assignments" /> : (
             <ul className="ui-list">
               {mine.map(t => (
@@ -97,10 +97,10 @@ export default async function PpgPage({ searchParams }: { searchParams: { tab?: 
     body = (
       <div className="ui-grid ui-grid-2">
         <PortfolioSettingsForm initial={settings.portfolio} />
-        <Card title={<><FileText size={18} /> Portfolio reporting</>} description="Publish monthly reports and edit the public Portfolio Reporting and Holdings pages.">
+        <Card title={<><FileText size={18} /> Portfolio reporting</>} description="Publish monthly reports (listed at the bottom of the public Holdings page) and edit the Holdings page.">
           <div className="ui-row">
             <Link href="/portal/content?tab=reports" className="ui-btn ui-btn-primary ui-btn-sm">Manage reports</Link>
-            <Link href="/portal/content?page=portfolio-reporting" className="ui-btn ui-btn-secondary ui-btn-sm">Edit reporting page</Link>
+            <Link href="/portal/content?page=holdings" className="ui-btn ui-btn-secondary ui-btn-sm">Edit Holdings page</Link>
           </div>
         </Card>
       </div>

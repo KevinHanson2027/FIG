@@ -4,6 +4,7 @@ import { redirect } from 'next/navigation'
 import { getViewer, needsOnboarding, type ActiveViewer } from '@/lib/auth'
 import { createClient } from '@/lib/supabase/server'
 import { roleLine } from '@/lib/roles'
+import { getPendingResets } from '@/lib/passwordResets'
 import { Shell, type ShellBadges } from '@/components/portal/Shell'
 import InactiveAccount from './InactiveAccount'
 import OnboardingFrame from './OnboardingFrame'
@@ -17,7 +18,7 @@ export const dynamic = 'force-dynamic'
 async function loadBadges(viewer: ActiveViewer): Promise<ShellBadges> {
   const supabase = await createClient()
   const me = viewer.member.id
-  const [tasks, interviews, approvals] = await Promise.all([
+  const [tasks, interviews, approvals, resets] = await Promise.all([
     supabase.from('tasks').select('id', { count: 'exact', head: true }).eq('assigned_to', me).in('status', ['todo', 'in_progress']),
     supabase.from('interviews').select('status').eq('interviewer_id', me),
     viewer.access.isAdmin
@@ -27,12 +28,13 @@ async function loadBadges(viewer: ActiveViewer): Promise<ShellBadges> {
           supabase.from('profile_changes').select('id', { count: 'exact', head: true }).eq('status', 'pending'),
         ])
       : Promise.resolve([]),
+    viewer.access.isAdmin ? getPendingResets() : Promise.resolve([]),
   ])
   return {
     tasks: tasks.count ?? 0,
     interviews: (interviews.data ?? []).filter(i => i.status === 'scheduled').length,
     hasInterviews: (interviews.data ?? []).length > 0,
-    approvals: approvals.reduce((sum, r) => sum + (r.count ?? 0), 0),
+    approvals: approvals.reduce((sum, r) => sum + (r.count ?? 0), 0) + resets.length,
   }
 }
 

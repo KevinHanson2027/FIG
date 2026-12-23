@@ -4,26 +4,29 @@ import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { ArrowLeft, CircleCheck } from 'lucide-react'
 import { createClient } from '@/lib/supabase/client'
-import { claimAccount, emailSignIn, joinFig, requestAccess } from './actions'
+import { checkOneTimePassword, claimAccount, joinFig, requestAccess, requestPasswordReset } from './actions'
 
-// password: everyday sign-in · first: club code + choose a password (once)
-// link: emailed sign-in link (only when email is set up) · forgot: help when it isn't
-// join / request: people who aren't on the roster yet
-type Mode = 'password' | 'first' | 'link' | 'forgot' | 'join' | 'request'
+// password: school email + password. The first time (or after a reset) the
+//   "password" is the one-time password from a co-president, which leads to
+// create: choosing their own password.
+// forgot: asks the co-presidents for a reset.
+// join / request: people who aren't on the roster yet.
+type Mode = 'password' | 'create' | 'forgot' | 'join' | 'request'
 
-export default function LoginForm({ next, initialError, sectors, codeEnabled, emailEnabled }: {
+export default function LoginForm({ next, initialError, sectors, emailEnabled }: {
   next: string
   initialError: string
   sectors: string[]
-  codeEnabled: boolean
   emailEnabled: boolean
 }) {
   const router = useRouter()
   const [mode, setMode] = useState<Mode>('password')
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
+  const [oneTime, setOneTime] = useState('') // the one-time password, kept for the create step
+  const [firstName, setFirstName] = useState('')
+  const [newPassword, setNewPassword] = useState('')
   const [confirm, setConfirm] = useState('')
-  const [code, setCode] = useState('')
   const [name, setName] = useState('')
   const [sector, setSector] = useState('')
   const [req, setReq] = useState({ classYear: '', note: '', website: '' })
@@ -32,14 +35,12 @@ export default function LoginForm({ next, initialError, sectors, codeEnabled, em
   const [notMember, setNotMember] = useState(false)
   const [done, setDone] = useState('')
 
-  const firstTime: Mode | null = codeEnabled ? 'first' : emailEnabled ? 'link' : null
   const newMember: Mode = emailEnabled ? 'join' : 'request'
 
   const headings: Record<Mode, { title: string; sub: string }> = {
-    password: { title: 'Member Login', sub: 'Sign in to the FIG member portal.' },
-    first: { title: 'Set up your account', sub: 'Use the club code from the first meeting to choose your own password. You only do this once.' },
-    link: { title: 'Sign in with an email link', sub: "We'll email you a link that signs you in. You can then choose a new password under My Profile." },
-    forgot: { title: 'Forgot your password?', sub: 'A co-president can reset it for you.' },
+    password: { title: 'Member Login', sub: 'Sign in with your Fairfield email and password.' },
+    create: { title: 'Create your password', sub: `Welcome${firstName ? `, ${firstName}` : ''}! Choose the password you'll use to sign in from now on.` },
+    forgot: { title: 'Forgot your password?', sub: "We'll let the co-presidents know. They'll reset it and give you the one-time password, so you can choose a new one." },
     join: { title: 'Join the member portal', sub: `${email} isn't on the roster yet. Tell us who you are. You'll pick your roles next, and a co-president will approve you.` },
     request: { title: 'Request access', sub: "Tell us who you are. Once a co-president approves you, you'll be able to sign in." },
   }
@@ -69,35 +70,43 @@ export default function LoginForm({ next, initialError, sectors, codeEnabled, em
 
   const signIn = (e: React.FormEvent) => { e.preventDefault(); run(async () => {
     const problem = await signInWith(password)
-    if (problem) {
-      setError(/invalid login/i.test(problem)
-        ? `That email and password don't match.${firstTime === 'first' ? ' First time here? Use “First time signing in?” below.' : ''}`
-        : problem)
+    if (!problem) return
+    if (!/invalid login/i.test(problem)) return setError(problem)
+    // Not their password. Is it the one-time password from a co-president?
+    const res = await checkOneTimePassword({ email, code: password })
+    if (res.status === 'create') {
+      setOneTime(password)
+      setFirstName(res.firstName)
+      setPassword('')
+      switchTo('create')
+    } else if (res.status === 'error') {
+      setError(res.message)
+      setNotMember(Boolean(res.notMember))
+    } else {
+      setError('That email and password don’t match.')
     }
   }) }
 
-  const claim = (e: React.FormEvent) => { e.preventDefault(); run(async () => {
-    if (password.length < 8) return setError('Choose a password with at least 8 characters.')
-    if (password !== confirm) return setError("The passwords don't match.")
-    const res = await claimAccount({ email, code, password })
+  const create = (e: React.FormEvent) => { e.preventDefault(); run(async () => {
+    if (newPassword.length < 8) return setError('Choose a password with at least 8 characters.')
+    if (newPassword !== confirm) return setError("The passwords don't match.")
+    const res = await claimAccount({ email, code: oneTime, password: newPassword })
     if (!res.ok) {
       setError(res.message)
       setNotMember(Boolean(res.notMember))
       return
     }
-    const problem = await signInWith(password)
+    const problem = await signInWith(newPassword)
     if (problem) {
       // The password is saved; only the sign-in itself failed (e.g. busy Wi-Fi).
-      setMode('password')
-      setError('Your password is saved. Press Sign in to continue.')
+      switchTo('password')
+      setError('Your password is saved. Sign in with it to continue.')
     }
   }) }
 
-  const sendLink = (e: React.FormEvent) => { e.preventDefault(); run(async () => {
-    const res = await emailSignIn(email)
-    if (res.status === 'sent') setDone(res.message)
-    else if (res.status === 'join') setMode('join')
-    else if (res.status === 'fallback') setMode('request')
+  const forgot = (e: React.FormEvent) => { e.preventDefault(); run(async () => {
+    const res = await requestPasswordReset(email)
+    if (res.ok) setDone(res.message)
     else setError(res.message)
   }) }
 
@@ -116,7 +125,7 @@ export default function LoginForm({ next, initialError, sectors, codeEnabled, em
   const h = headings[mode]
   const emailField = (id: string, autoFocus = true) => (
     <div className="ui-field">
-      <label htmlFor={id}>School email</label>
+      <label htmlFor={id}>Fairfield email</label>
       <input id={id} className="ui-input" type="email" autoComplete="email" required autoFocus={autoFocus}
         value={email} onChange={e => setEmail(e.target.value)} placeholder="first.last@student.fairfield.edu" />
     </div>
@@ -172,60 +181,39 @@ export default function LoginForm({ next, initialError, sectors, codeEnabled, em
             <div className="ui-field">
               <div className="ui-spread">
                 <label htmlFor="password" className="ui-label">Password</label>
-                <button type="button" className="login-text-btn" onClick={() => switchTo(emailEnabled ? 'link' : 'forgot')}>Forgot password?</button>
+                <button type="button" className="login-text-btn" onClick={() => switchTo('forgot')}>Forgot password?</button>
               </div>
               <input id="password" className="ui-input" type="password" autoComplete="current-password" required value={password} onChange={e => setPassword(e.target.value)} />
             </div>
             {submit('Sign in', 'Signing in…')}
-            <div className="login-alt">
-              <span>First time signing in?</span>
-              {firstTime
-                ? <button type="button" className="login-text-btn" onClick={() => switchTo(firstTime)}>Set up your account</button>
-                : <span>Ask a co-president for the club code.</span>}
-            </div>
+            <p className="login-alt">
+              <span>First time? Use the one-time password from a co-president. You&apos;ll choose your own password next.</span>
+            </p>
           </form>
-        ) : mode === 'first' ? (
-          <form onSubmit={claim} className="ui-form">
-            {emailField('first-email')}
+        ) : mode === 'create' ? (
+          <form onSubmit={create} className="ui-form">
             <div className="ui-field">
-              <label htmlFor="first-code">Club code</label>
-              <input id="first-code" className="ui-input" required autoComplete="off" autoCapitalize="characters" spellCheck={false}
-                value={code} onChange={e => setCode(e.target.value)} />
-              <span className="ui-hint">Shared at the first meeting. Capital letters don&apos;t matter.</span>
+              <label htmlFor="new-pw">New password</label>
+              <input id="new-pw" className="ui-input" type="password" autoComplete="new-password" required minLength={8} autoFocus
+                value={newPassword} onChange={e => setNewPassword(e.target.value)} />
+              <span className="ui-hint">At least 8 characters.</span>
             </div>
             <div className="ui-field">
-              <label htmlFor="first-pw">Choose a password</label>
-              <input id="first-pw" className="ui-input" type="password" autoComplete="new-password" required minLength={8}
-                value={password} onChange={e => setPassword(e.target.value)} />
-              <span className="ui-hint">At least 8 characters. You&apos;ll use it to sign in from now on.</span>
-            </div>
-            <div className="ui-field">
-              <label htmlFor="first-pw2">Confirm password</label>
-              <input id="first-pw2" className="ui-input" type="password" autoComplete="new-password" required
+              <label htmlFor="new-pw2">Confirm password</label>
+              <input id="new-pw2" className="ui-input" type="password" autoComplete="new-password" required
                 value={confirm} onChange={e => setConfirm(e.target.value)} />
             </div>
-            {submit('Save password and sign in', 'Setting up…')}
-            {emailEnabled && (
-              <div className="login-alt">
-                <span>No code?</span>
-                <button type="button" className="login-text-btn" onClick={() => switchTo('link')}>Email me a sign-in link</button>
-              </div>
-            )}
-            {back}
-          </form>
-        ) : mode === 'link' ? (
-          <form onSubmit={sendLink} className="ui-form">
-            {emailField('link-email')}
-            {submit('Email me a sign-in link', 'Sending…')}
+            {/* Lets password managers save the new password under this email. */}
+            <input type="email" autoComplete="username" value={email} readOnly hidden />
+            {submit('Save password and sign in', 'Saving…')}
             {back}
           </form>
         ) : mode === 'forgot' ? (
-          <div className="ui-form">
-            <p className="ui-small" style={{ lineHeight: 1.6 }}>
-              Ask a co-president to reset your password. Then come back, choose <strong>First time signing in?</strong>, and use the club code to pick a new one.
-            </p>
+          <form onSubmit={forgot} className="ui-form">
+            {emailField('forgot-email')}
+            {submit('Notify a co-president', 'Sending…')}
             {back}
-          </div>
+          </form>
         ) : mode === 'join' ? (
           <form onSubmit={join} className="ui-form">
             {nameAndSector}

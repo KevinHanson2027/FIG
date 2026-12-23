@@ -1,11 +1,10 @@
 import Link from 'next/link'
-import { getPageContent } from '@/lib/getPageContent'
+import { getPageText } from '@/lib/getPageContent'
 
 export const metadata = { title: 'Home' }
 
 export default async function HomePage() {
-  const db = await getPageContent('home')
-  const c = (key: string, fallback: string) => db[key] || fallback
+  const c = await getPageText('home')
 
   return (
     <>
@@ -22,8 +21,8 @@ export default async function HomePage() {
 
       <section id="history" className="history-section">
         <div className="history-content">
-          <h2>{c('history_title', 'Established in 2013')}</h2>
-          <p>{c('history_text', 'Fairfield Investment Group was founded in 2013 with $50,000 in seed money. The group was established to bring together motivated students who share a passion for investing and understanding the dynamics of financial markets. Since its inception, Fairfield Investment Group has challenged students through collaboration and hands-on experience, helping prepare them for future careers in the finance industry.')}</p>
+          <h2>{c('history_title')}</h2>
+          <p>{c('history_text')}</p>
         </div>
       </section>
 
@@ -60,6 +59,20 @@ export default async function HomePage() {
       <section className="info-section alt-bg">
         <div className="info-content reverse">
           <div className="info-text">
+            <h2>{c('placements_title')}</h2>
+            <p>{c('placements_text')}</p>
+            <Link href="/placements" className="btn">{c('placements_btn')}</Link>
+          </div>
+          <div className="info-image">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src={c('placements_image')} alt="Firms where FIG members and alumni work" />
+          </div>
+        </div>
+      </section>
+
+      <section className="info-section">
+        <div className="info-content">
+          <div className="info-text">
             <h2>{c('holdings_title', 'Our Holdings')}</h2>
             <p>{c('holdings_text', 'See exactly how the Fairfield Investment Group manages its real-capital portfolio.')}</p>
             <Link href="/holdings" className="btn">{c('holdings_btn', 'View Holdings')}</Link>
@@ -71,8 +84,8 @@ export default async function HomePage() {
         </div>
       </section>
 
-      <section className="info-section">
-        <div className="info-content">
+      <section className="info-section alt-bg">
+        <div className="info-content reverse">
           <div className="info-text">
             <h2>{c('resources_title', 'Resources')}</h2>
             <p>{c('resources_text', 'Access a curated vault of exclusive materials.')}</p>
@@ -85,8 +98,8 @@ export default async function HomePage() {
         </div>
       </section>
 
-      <section className="info-section alt-bg">
-        <div className="info-content reverse">
+      <section className="info-section">
+        <div className="info-content">
           <div className="info-text">
             <h2>{c('getinvolved_title', 'Get Involved')}</h2>
             <p>{c('getinvolved_text', 'Ready to take your passion for finance to the next level?')}</p>

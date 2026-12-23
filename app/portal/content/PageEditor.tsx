@@ -65,8 +65,11 @@ export default function PageEditor({ pages, slug, saved, updatedAt }: {
         <a href={config.previewPath} target="_blank" rel="noopener noreferrer" className="ui-btn ui-btn-ghost ui-btn-sm"><ExternalLink size={15} /> View live page</a>
       </div>
 
-      {slug === 'portfolio-reporting' && (
-        <div className="ui-notice ui-notice-info"><div>The report buttons on this page come from the <Link className="ui-link" href="/portal/content?tab=reports">Reports</Link> tab.</div></div>
+      {slug === 'holdings' && (
+        <div className="ui-notice ui-notice-info"><div>The report buttons under the holdings come from the <Link className="ui-link" href="/portal/content?tab=reports">Reports</Link> tab.</div></div>
+      )}
+      {slug === 'placements' && (
+        <div className="ui-notice ui-notice-info"><div>The names on this page come from the <Link className="ui-link" href="/portal/content?tab=placements">Placements</Link> tab.</div></div>
       )}
 
       {config.sections.map(section => (

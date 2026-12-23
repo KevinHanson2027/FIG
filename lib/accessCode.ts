@@ -1,9 +1,10 @@
-// The club's first sign-in code. Co-presidents set it in Control Panel →
-// Settings and share it at the first meeting; a roster member uses it once,
-// with their school email, to choose their own password. Only a salted hash
-// is stored (settings key 'access_code').
+// The one-time password (called the club code in older notes). Co-presidents
+// set it each semester in Control Panel → Settings and share it privately; a
+// roster member signs in with it once, with their school email, and then
+// chooses their own password. Only a salted hash is stored (settings key
+// 'access_code').
 import 'server-only'
-import { randomBytes, scryptSync, timingSafeEqual } from 'node:crypto'
+import { randomBytes, randomInt, scryptSync, timingSafeEqual } from 'node:crypto'
 import { createAdminClient, hasServiceRole } from '@/lib/supabase/admin'
 
 export const ACCESS_CODE_KEY = 'access_code'
@@ -27,6 +28,17 @@ export function codeMatches(code: string, stored: string) {
   const expected = Buffer.from(hash, 'hex')
   if (expected.length !== 32) return false
   return timingSafeEqual(expected, scryptSync(normalizeCode(code), salt, 32))
+}
+
+/** Co-presidents never use the shared one-time password. When one forgets
+ *  theirs, another co-president gets a personal code like "K7PQ 4XMR" for them
+ *  (no 0/O or 1/I/L to misread), stored hashed on their login for 24 hours. */
+export const PERSONAL_CODE_HOURS = 24
+
+export function personalCode() {
+  const alphabet = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789'
+  const chars = Array.from({ length: 8 }, () => alphabet[randomInt(alphabet.length)]).join('')
+  return `${chars.slice(0, 4)} ${chars.slice(4)}`
 }
 
 /** The current code, or null when it's switched off. */

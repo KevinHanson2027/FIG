@@ -3,9 +3,10 @@ import { ChevronRight, TriangleAlert } from 'lucide-react'
 import { requireMember } from '@/lib/auth'
 import { createClient } from '@/lib/supabase/server'
 import { getSectors } from '@/lib/data'
+import { getPendingResets } from '@/lib/passwordResets'
 import type { Member, MemberInternal, ProfileChange, RoleGrant, RoleRequest } from '@/lib/types'
 import { NoAccess, PageHeader } from '@/components/portal/ui'
-import Approvals from './Approvals'
+import Approvals, { type PasswordReset } from './Approvals'
 import { AdminTabs } from './AdminTabs'
 
 export const metadata = { title: 'Control Panel' }
@@ -15,13 +16,14 @@ export default async function AdminHome() {
   if (!access.isAdmin) return <NoAccess what="The Control Panel is for the co-presidents." />
   const supabase = await createClient()
 
-  const [pendingRes, roleReqRes, changeRes, activeRes, rolesRes, sectors] = await Promise.all([
+  const [pendingRes, roleReqRes, changeRes, activeRes, rolesRes, sectors, resetRequests] = await Promise.all([
     supabase.from('members_directory').select('*').eq('status', 'pending').order('created_at'),
     supabase.from('role_requests').select('*, member:members_directory!role_requests_member_id_fkey(name, sector, title, headshot_url)').eq('status', 'pending').order('created_at'),
     supabase.from('profile_changes').select('*, member:members_directory!profile_changes_member_id_fkey(*)').eq('status', 'pending').order('created_at'),
-    supabase.from('members_directory').select('id, name, email, user_id, class_year').eq('status', 'active'),
+    supabase.from('members_directory').select('id, name, email, user_id, class_year, sector, title, headshot_url').eq('status', 'active'),
     supabase.from('member_roles').select('member_id, role, sector'),
     getSectors(),
+    getPendingResets(),
   ])
   const pending = (pendingRes.data ?? []) as Member[]
   const { data: internalRows } = pending.length
@@ -32,8 +34,14 @@ export default async function AdminHome() {
   const allRoleRequests = (roleReqRes.data ?? []) as (RoleRequest & { member: Pick<Member, 'name' | 'sector' | 'title' | 'headshot_url'> | null })[]
 
   const roles = (rolesRes.data ?? []) as (RoleGrant & { member_id: string })[]
-  const active = (activeRes.data ?? []) as Pick<Member, 'id' | 'name' | 'email' | 'user_id' | 'class_year'>[]
+  const active = (activeRes.data ?? []) as Pick<Member, 'id' | 'name' | 'email' | 'user_id' | 'class_year' | 'sector' | 'title' | 'headshot_url'>[]
   const nameOf = new Map(active.map(m => [m.id, m.name]))
+  const byEmail = new Map(active.filter(m => m.email).map(m => [m.email!.toLowerCase(), m]))
+  const adminIds = new Set(roles.filter(r => r.role === 'admin').map(r => r.member_id))
+  const resets: PasswordReset[] = resetRequests.flatMap(r => {
+    const m = byEmail.get(r.email)
+    return m ? [{ member: m, requested_at: r.requested_at, isAdmin: adminIds.has(m.id) }] : []
+  })
   const pmBySector = new Map<string, string[]>()
   for (const r of roles) if (r.role === 'portfolio_manager' && r.sector) pmBySector.set(r.sector, [...(pmBySector.get(r.sector) ?? []), nameOf.get(r.member_id) ?? '—'])
 
@@ -48,7 +56,7 @@ export default async function AdminHome() {
   const noYear = active.filter(m => !m.class_year).length
   if (noYear) warnings.push({ text: `${noYear} member${noYear === 1 ? ' has' : 's have'} no graduation year, so graduation can't find them`, href: '/portal/admin/members?account=no-year' })
 
-  const waiting = pending.length + allRoleRequests.filter(r => !pendingIds.has(r.member_id)).length + (changeRes.data?.length ?? 0)
+  const waiting = pending.length + allRoleRequests.filter(r => !pendingIds.has(r.member_id)).length + (changeRes.data?.length ?? 0) + resets.length
 
   return (
     <>
@@ -63,6 +71,7 @@ export default async function AdminHome() {
         }))}
         roleRequests={allRoleRequests.filter(r => !pendingIds.has(r.member_id))}
         profileChanges={(changeRes.data ?? []) as (ProfileChange & { member: Member | null })[]}
+        resets={resets}
         pmBySector={Object.fromEntries(pmBySector)}
       />
 

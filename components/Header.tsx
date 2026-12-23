@@ -10,9 +10,9 @@ const LINKS = [
   { href: '/', label: 'Home' },
   { href: '/about', label: 'About' },
   { href: '/holdings', label: 'Holdings' },
-  { href: '/portfolio-reporting', label: 'Portfolio Reporting' },
 ]
 const TRAILING = [
+  { href: '/placements', label: 'Placements' },
   { href: '/resources', label: 'Resources' },
   { href: '/get-involved', label: 'Get Involved' },
 ]

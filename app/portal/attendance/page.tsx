@@ -7,7 +7,7 @@ import { day, daysUntil, pct, todayET } from '@/lib/format'
 import type { Attendance, Meeting } from '@/lib/types'
 import { Badge, Card, EmptyState, PageHeader, Stat } from '@/components/portal/ui'
 import { CheckIn } from '@/components/portal/CheckIn'
-import { WorkTabs } from '@/components/portal/SectionTabs'
+import { SectorTabs } from '@/components/portal/SectionTabs'
 
 export const metadata = { title: 'Attendance' }
 
@@ -34,8 +34,8 @@ export default async function AttendancePage() {
 
   return (
     <>
-      <PageHeader title="My Work" description={`Your attendance for ${settings.term.name}. Excused absences don't count against you.`} />
-      <WorkTabs active="attendance" memberId={member.id} />
+      <PageHeader title="Sector Workspace" description={`Your attendance for ${settings.term.name}. Excused absences don't count against you.`} />
+      <SectorTabs active="attendance" memberId={member.id} />
       {open.length > 0 && <CheckIn openMeetings={open} />}
 
       <div className="ui-grid ui-grid-4" style={{ marginBottom: 20 }}>

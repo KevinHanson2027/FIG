@@ -1,6 +1,6 @@
 'use client'
 import { useState } from 'react'
-import { BadgeCheck, Check, CheckCheck, Inbox, ShieldCheck, UserPlus, UserRound, X } from 'lucide-react'
+import { BadgeCheck, Check, CheckCheck, Inbox, KeyRound, ShieldCheck, UserPlus, UserRound, X } from 'lucide-react'
 import { createClient } from '@/lib/supabase/client'
 import { ROLES } from '@/lib/roles'
 
@@ -9,10 +9,16 @@ import { Avatar } from '@/components/portal/Avatar'
 import { LinkResults, type LinkList } from '@/components/portal/LinkResults'
 import { useConfirm, useMutation, useToast } from '@/components/portal/feedback'
 import { Badge, EmptyState } from '@/components/portal/ui'
-import { approveMembers, denyApplication, type ApproveResult } from './actions'
+import { approveMembers, denyApplication, dismissPasswordReset, type ApproveResult } from './actions'
 import { TimeAgo } from '@/components/portal/TimeAgo'
+import { useResetPassword } from './ResetPassword'
 
 export type Application = { member: Member; internal: MemberInternal | null; requests: RoleGrant[] }
+export type PasswordReset = {
+  member: Pick<Member, 'id' | 'name' | 'email' | 'sector' | 'title' | 'headshot_url'>
+  requested_at: string
+  isAdmin: boolean
+}
 type RoleReq = RoleRequest & { member: Pick<Member, 'name' | 'sector' | 'title' | 'headshot_url'> | null }
 type Change = ProfileChange & { member: Member | null }
 
@@ -31,16 +37,18 @@ function useApprovalFeedback() {
   return { report, links, clear: () => setLinks(null) }
 }
 
-export default function Approvals({ applications, roleRequests, profileChanges, pmBySector }: {
+export default function Approvals({ applications, roleRequests, profileChanges, resets, pmBySector }: {
   applications: Application[]
   roleRequests: RoleReq[]
   profileChanges: Change[]
+  resets: PasswordReset[]
   pmBySector: Record<string, string[]>
 }) {
   const { run, pending } = useMutation()
   const confirm = useConfirm()
   const feedback = useApprovalFeedback()
-  const total = applications.length + roleRequests.length + profileChanges.length
+  const resetter = useResetPassword()
+  const total = applications.length + roleRequests.length + profileChanges.length + resets.length
 
   async function approveAll() {
     // Only people who proved their email and finished setup; review the rest one by one.
@@ -57,12 +65,19 @@ export default function Approvals({ applications, roleRequests, profileChanges, 
   if (total === 0) {
     return (
       <div className="ui-card">
-        <EmptyState icon={<Inbox size={22} />} title="You're all caught up">New member applications, role requests and sector moves will appear here.</EmptyState>
+        <EmptyState icon={<Inbox size={22} />} title="You're all caught up">Password resets, new member applications, role requests and sector moves will appear here.</EmptyState>
+        {resetter.dialog}
       </div>
     )
   }
   return (
     <div className="ui-stack">
+      {resets.length > 0 && (
+        <Section icon={<KeyRound size={18} />} title={`Forgot password (${resets.length})`}
+          description="Members who clicked “Forgot password?” on the login page. Reset it, then give them the one-time password.">
+          {resets.map(r => <ResetRow key={r.member.id} reset={r} onReset={() => resetter.reset(r.member, { isAdmin: r.isAdmin, ask: false })} busy={resetter.pending} />)}
+        </Section>
+      )}
       {applications.length > 0 && (
         <Section icon={<UserPlus size={18} />} title={`New member applications (${applications.length})`}
           description="People who set up their own account. Approving adds them to the roster with the roles they picked."
@@ -81,6 +96,31 @@ export default function Approvals({ applications, roleRequests, profileChanges, 
         </Section>
       )}
       {feedback.links && <LinkResults result={feedback.links} onClose={feedback.clear} />}
+      {resetter.dialog}
+    </div>
+  )
+}
+
+function ResetRow({ reset, onReset, busy }: { reset: PasswordReset; onReset: () => void; busy: boolean }) {
+  const { run, pending } = useMutation()
+  const m = reset.member
+  const dismiss = () => run(async () => { const r = await dismissPasswordReset(m.id); if (!r.ok) throw new Error(r.error) }, { success: 'Request dismissed' })
+  return (
+    <div style={rowStyle}>
+      <div className="ui-spread" style={{ alignItems: 'flex-start' }}>
+        <div className="ui-row" style={{ flexWrap: 'nowrap', gap: 12 }}>
+          <Avatar name={m.name} url={m.headshot_url} />
+          <div style={{ minWidth: 0 }}>
+            <div style={{ fontWeight: 650, color: 'var(--ui-ink)' }}>{m.name} {reset.isAdmin && <Badge tone="navy">Co-President</Badge>}</div>
+            <div className="ui-small ui-muted">{m.email} · {m.title ?? m.sector}</div>
+          </div>
+        </div>
+        <span className="ui-small ui-muted"><TimeAgo iso={reset.requested_at} /></span>
+      </div>
+      <div className="ui-row" style={{ marginTop: 12 }}>
+        <button type="button" className="ui-btn ui-btn-primary ui-btn-sm" disabled={busy || pending} onClick={onReset}><KeyRound size={15} /> Reset password</button>
+        <button type="button" className="ui-btn ui-btn-ghost ui-btn-sm" disabled={busy || pending} onClick={dismiss}>Dismiss</button>
+      </div>
     </div>
   )
 }

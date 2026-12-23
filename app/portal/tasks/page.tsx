@@ -2,10 +2,10 @@ import { requireMember } from '@/lib/auth'
 import { createClient } from '@/lib/supabase/server'
 import type { Task } from '@/lib/types'
 import { PageHeader } from '@/components/portal/ui'
-import { WorkTabs } from '@/components/portal/SectionTabs'
+import { SectorTabs } from '@/components/portal/SectionTabs'
 import MyTasks from './MyTasks'
 
-export const metadata = { title: 'My Work' }
+export const metadata = { title: 'Assignments' }
 
 export default async function TasksPage() {
   const { member } = await requireMember()
@@ -20,8 +20,8 @@ export default async function TasksPage() {
 
   return (
     <>
-      <PageHeader title="My Work" description="Assignments from your PM or the PPG manager. Attach a link to your work, then submit it for review." />
-      <WorkTabs active="tasks" memberId={member.id} />
+      <PageHeader title="Sector Workspace" description="Assignments from your PM or the PPG manager. Attach a link to your work, then submit it for review." />
+      <SectorTabs active="tasks" memberId={member.id} />
       <MyTasks tasks={tasks} />
     </>
   )

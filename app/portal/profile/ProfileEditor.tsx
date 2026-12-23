@@ -211,7 +211,10 @@ function PhotoField({ value, onChange, memberId }: { value: string; onChange: (v
         </div>
         {error
           ? <p className="ui-hint" style={{ color: 'var(--ui-down)', marginTop: 6 }}>{error}</p>
-          : <p className="ui-hint" style={{ marginTop: 6 }}>A portrait with your face near the top works best. Drop a photo here or upload one.</p>}
+          : <p className="ui-hint" style={{ marginTop: 6 }}>
+              Use a professional headshot: one from a FIG photo session or taken by Fairfield (for example, at the career fair).
+              Personal photos aren&apos;t used on the website. Drop it here or upload it.
+            </p>}
         <input ref={input} type="file" accept="image/jpeg,image/png,image/webp,image/heic,image/heif" hidden onChange={e => handle(e.target.files?.[0])} />
       </div>
     </div>

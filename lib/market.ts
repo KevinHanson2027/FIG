@@ -411,7 +411,7 @@ export async function getHistories(symbols: string[], range: HistoryRange = '1y'
   return out
 }
 
-export type NewsItem = { title: string; link: string; publishedAt: string | null; source: string; summary: string | null }
+export type NewsItem = { title: string; link: string; publishedAt: string | null; source: string; summary: string | null; symbol?: string }
 
 function decode(s: string) {
   return s
@@ -427,36 +427,68 @@ function tag(xml: string, name: string) {
   return m ? decode(m[1]) : null
 }
 
-/** Headlines for a set of tickers from Yahoo Finance RSS. Cached 15 minutes. */
-export async function getNews(symbols: (string | null | undefined)[], limit = 8): Promise<NewsItem[]> {
-  const list = [...new Set(symbols.filter(Boolean).map(s => s!.toUpperCase()))].slice(0, 12)
-  if (list.length === 0) return []
-  const url = `https://feeds.finance.yahoo.com/rss/2.0/headline?s=${encodeURIComponent(list.join(','))}&region=US&lang=en-US`
+/** One ticker's Yahoo Finance RSS feed. Cached 15 minutes. */
+async function newsFeed(symbol: string): Promise<NewsItem[]> {
+  const url = `https://feeds.finance.yahoo.com/rss/2.0/headline?s=${encodeURIComponent(symbol)}&region=US&lang=en-US`
   try {
     const res = await fetch(url, { headers: { 'User-Agent': UA }, next: { revalidate: 900 } })
     if (!res.ok) return []
     const xml = await res.text()
-    const seen = new Set<string>()
     const items: NewsItem[] = []
     for (const block of xml.match(/<item>[\s\S]*?<\/item>/gi) ?? []) {
       const title = tag(block, 'title')
       const link = tag(block, 'link')
-      if (!title || !link || !/^https?:\/\//i.test(link) || seen.has(title)) continue
-      seen.add(title)
+      if (!title || !link || !/^https?:\/\//i.test(link)) continue
       const pub = tag(block, 'pubDate')
       let source = ''
       try { source = new URL(link).hostname.replace(/^www\./, '') } catch { /* ignore */ }
-      items.push({
-        title,
-        link,
-        publishedAt: pub ? new Date(pub).toISOString() : null,
-        source,
-        summary: tag(block, 'description'),
-      })
+      items.push({ title, link, publishedAt: pub ? new Date(pub).toISOString() : null, source, summary: tag(block, 'description'), symbol })
     }
-    items.sort((a, b) => (b.publishedAt ?? '').localeCompare(a.publishedAt ?? ''))
-    return items.slice(0, limit)
+    return items
   } catch {
     return []
   }
+}
+
+// Words in security names that don't identify the company.
+const NAME_FILLER = new Set(['THE', 'AMERICAN', 'BANK', 'INTERNATIONAL', 'GENERAL', 'UNITED', 'FIRST', 'NATIONAL', 'GLOBAL',
+  'ISHARES', 'VANGUARD', 'SPDR', 'SELECT', 'SECTOR', 'INVESCO', 'SCHWAB', 'FIDELITY', 'TRUST', 'FUND', 'INDEX',
+  'CORP', 'CORPORATION', 'INC', 'COMPANY', 'GROUP', 'HOLDINGS', 'HOLDING', 'CLASS', 'SHARES', 'COMMON', 'STOCK'])
+
+/** The word a headline would use for a company: "NVIDIA CORPORATION COM" → "NVIDIA". */
+function nameKey(name: string | undefined) {
+  return (name ?? '').toUpperCase().split(/[^A-Z]+/).find(w => w.length >= 4 && !NAME_FILLER.has(w)) ?? null
+}
+
+const escapeRe = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+
+/** Headlines about a set of tickers, newest first. Each ticker's feed is read
+ *  separately (Yahoo pads multi-ticker feeds with unrelated stories), only
+ *  stories that name the company or ticker are kept, and no ticker gets more
+ *  than its share. `names` maps ticker → security name. Cached 15 minutes. */
+export async function getNews(symbols: (string | null | undefined)[], limit = 8, names: Record<string, string> = {}): Promise<NewsItem[]> {
+  const list = [...new Set(symbols.filter(Boolean).map(s => s!.toUpperCase()))].slice(0, 12)
+  if (list.length === 0) return []
+  const feeds = await Promise.all(list.map(newsFeed))
+  const perTicker = list.length > 4 ? 2 : 3
+  const seen = new Set<string>()
+  const items: NewsItem[] = []
+  feeds.forEach((feed, i) => {
+    const symbol = list[i]
+    const key = nameKey(names[symbol])
+    // The ticker must match in capitals; the company name in any case.
+    const tickerRe = new RegExp(`\\b${escapeRe(symbol)}\\b`)
+    const nameRe = key ? new RegExp(`\\b${escapeRe(key)}`, 'i') : null
+    let taken = 0
+    for (const n of feed) {
+      if (taken >= perTicker) break
+      const text = `${n.title} ${n.summary ?? ''}`
+      if (!(tickerRe.test(text) || nameRe?.test(text)) || seen.has(n.title)) continue
+      seen.add(n.title)
+      items.push(n)
+      taken++
+    }
+  })
+  items.sort((a, b) => (b.publishedAt ?? '').localeCompare(a.publishedAt ?? ''))
+  return items.slice(0, limit)
 }

@@ -12,7 +12,8 @@ import { Modal } from '@/components/portal/Modal'
 import { must, useConfirm, useMutation, useToast } from '@/components/portal/feedback'
 import { Badge, EmptyState, Notice } from '@/components/portal/ui'
 import { LinkResults } from '@/components/portal/LinkResults'
-import { addMembers, approveMembers, resetMemberPassword, sendSignInLink, sendSignInLinks, type BulkLinkResult, type NewMember } from '../actions'
+import { addMembers, approveMembers, sendSignInLink, sendSignInLinks, type BulkLinkResult, type NewMember } from '../actions'
+import { useResetPassword } from '../ResetPassword'
 
 export type AdminRow = { member: Member; roles: RoleGrant[]; attendance: number | null }
 type SectorInfo = { name: string; slug: string; kind: SectorKind }
@@ -46,6 +47,7 @@ export default function MembersAdmin({ rows, sectors, initialAccount, canSendLin
   const { run, pending } = useMutation()
   const confirm = useConfirm()
   const toast = useToast()
+  const resetter = useResetPassword()
 
   const filtered = useMemo(() => rows.filter(({ member: m, roles }) => {
     if (status !== 'all' && m.status !== status) return false
@@ -65,16 +67,6 @@ export default function MembersAdmin({ rows, sectors, initialAccount, canSendLin
     if (!res) return
     if (res.delivery.sent) toast.success(`Sign-in email sent to ${r.member.name}`)
     else setLinkResult({ ok: true, sent: 0, failed: [], links: [{ name: r.member.name, email: r.member.email!, url: res.delivery.url }] })
-  }
-
-  async function resetPassword(r: AdminRow) {
-    if (!(await confirm({
-      title: `Reset ${r.member.name}'s password?`,
-      body: 'They choose a new one on the login page under First time signing in?, using the club code. Their current password keeps working until they do.',
-      confirmLabel: 'Reset password',
-    }))) return
-    const res = await run(async () => { const x = await resetMemberPassword(r.member.id); if (!x.ok) throw new Error(x.error); return x }, { refresh: false })
-    if (res) toast.success(res.codeOn ? `${r.member.name} can now choose a new password with the club code` : 'Done. Set a club code in Settings so they can choose a new password.')
   }
 
   async function linkSelected() {
@@ -212,8 +204,9 @@ export default function MembersAdmin({ rows, sectors, initialAccount, canSendLin
                                 <KeyRound size={15} /> Send sign-in link
                               </button>
                             )}
-                            {m.status === 'active' && m.user_id && !r.roles.some(g => g.role === 'admin') && (
-                              <button type="button" role="menuitem" disabled={!canSendLinks} onClick={() => { close(); resetPassword(r) }}>
+                            {m.status === 'active' && m.email && m.id !== viewerId && (m.user_id || r.roles.some(g => g.role === 'admin')) && (
+                              <button type="button" role="menuitem" disabled={!canSendLinks || resetter.pending}
+                                onClick={() => { close(); resetter.reset(m, { isAdmin: r.roles.some(g => g.role === 'admin'), ask: true }) }}>
                                 <RotateCcw size={15} /> Reset password
                               </button>
                             )}
@@ -246,6 +239,7 @@ export default function MembersAdmin({ rows, sectors, initialAccount, canSendLin
       {rolesFor && <RolesEditor row={rolesFor} sectors={sectors} onClose={() => setRolesFor(null)} />}
       {adding && <AddMembers sectors={sectors} canSendLinks={canSendLinks} emailConfigured={emailConfigured} onDone={res => { setAdding(false); if (res) setLinkResult(res) }} onClose={() => setAdding(false)} />}
       {linkResult && linkResult.ok && <LinkResults result={linkResult} onClose={() => setLinkResult(null)} />}
+      {resetter.dialog}
     </section>
   )
 }

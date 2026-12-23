@@ -15,18 +15,18 @@ import { BarList } from './charts'
 import { Tick, usePortfolio } from './LivePortfolio'
 import { useLiveQuotes } from './live-quotes'
 
-function Signed({ v, points = false }: { v: number | null; points?: boolean }) {
+export function Signed({ v, points = false }: { v: number | null; points?: boolean }) {
   if (v === null || !Number.isFinite(v)) return <span className="ui-muted">—</span>
   const up = v > 0, down = v < 0
   const text = points ? `${up ? '+' : down ? '−' : ''}${Math.abs(v * 100).toFixed(2)} pts` : `${up ? '+' : down ? '−' : ''}${Math.abs(v * 100).toFixed(2)}%`
   return <span className={up ? 'ui-up' : down ? 'ui-down' : 'ui-muted'}>{up ? '▲' : down ? '▼' : ''} {text}</span>
 }
 
-function SignedMoney({ v }: { v: number }) {
+export function SignedMoney({ v }: { v: number }) {
   return <span className={v > 0 ? 'ui-up' : v < 0 ? 'ui-down' : 'ui-muted'}>{v > 0 ? '+' : v < 0 ? '−' : ''}{money(Math.abs(v))}</span>
 }
 
-function marketValue(l: MarketLine) {
+export function marketValue(l: MarketLine) {
   if (l.price === null) return '—'
   if (l.unit === 'yield') return `${l.price.toFixed(2)}%`
   if (l.unit === 'usd') return money(l.price, l.price < 1000)
@@ -34,7 +34,7 @@ function marketValue(l: MarketLine) {
   return l.price.toLocaleString('en-US', { maximumFractionDigits: 0 })
 }
 
-function marketMove(l: MarketLine) {
+export function marketMove(l: MarketLine) {
   // Yields move in basis points; everything else in percent.
   if (l.unit === 'yield') {
     if (l.change === null) return <span className="ui-muted">—</span>
@@ -49,7 +49,7 @@ function indicatorValue(i: Indicator) {
 }
 
 /** A market line with its latest quote. */
-function withQuote(l: MarketLine, q: Quote | undefined): MarketLine {
+export function withQuote(l: MarketLine, q: Quote | undefined): MarketLine {
   return q && q.price !== null ? { ...l, price: q.price, change: q.change, changePct: q.changePct } : l
 }
 

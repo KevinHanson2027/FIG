@@ -5,6 +5,7 @@ import { audienceOptions } from '@/lib/audience'
 import type { Resource } from '@/lib/types'
 import { PageHeader } from '@/components/portal/ui'
 import { ResourceLibrary } from '@/components/portal/ResourceLibrary'
+import { SectorTabs } from '@/components/portal/SectionTabs'
 
 export const metadata = { title: 'Resources' }
 
@@ -19,7 +20,8 @@ export default async function ResourcesPage() {
 
   return (
     <>
-      <PageHeader title="Resources" description="Templates, models, guides and links shared with you. You only see what's meant for your sector and roles." />
+      <PageHeader title="Sector Workspace" description="Templates, models, guides and links shared with you. You only see what's meant for your sector and roles." />
+      <SectorTabs active="resources" memberId={member.id} />
       <ResourceLibrary
         resources={resources}
         uploadOptions={access.canUploadResources ? audienceOptions(access, sectors.map(s => s.name)) : []}

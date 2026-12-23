@@ -115,7 +115,7 @@ export function Tabs({ tabs, active, basePath, params = {} }: {
   )
 }
 
-/** Tabs that link to separate pages, e.g. the sections of Portfolio or My Work. */
+/** Tabs that link to separate pages, e.g. the sections of Portfolio or Sector Workspace. */
 export function SubNav({ items, label = 'Sections' }: { items: { href: string; label: string; active: boolean; count?: number }[]; label?: string }) {
   return (
     <nav className="ui-tabs" aria-label={label}>

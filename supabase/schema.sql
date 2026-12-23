@@ -1,5 +1,5 @@
 -- =====================================================================
--- FIG App — Supabase Database Schema v6 (Member Portal)
+-- FIG App — Supabase Database Schema v7 (Member Portal)
 -- ---------------------------------------------------------------------
 -- HOW TO RUN: Supabase Dashboard → SQL Editor → New query → paste this
 -- whole file → Run.
@@ -11,7 +11,8 @@
 -- What this sets up
 --   1. Sectors, members, roles and approval queues
 --   2. Tasks, meetings & attendance
---   3. Holdings, portfolio snapshots, reports, page content
+--   3. Holdings, portfolio snapshots, reports, page content, placements,
+--      website feedback
 --   4. Resources, announcements, recruiting, donor relations
 --   5. Row Level Security: the browser can only do what the signed-in
 --      member's roles allow (anonymous visitors can only read the
@@ -21,9 +22,9 @@
 -- Roles (a member can hold several):
 --   admin              Co-Presidents: control panel, approvals, everything
 --   portfolio_manager  Runs one sector: tasks, attendance, holdings
---   marketing          Website content + reports
+--   marketing          Website content, placements + reports
 --   ppg_member         Portfolio Performance Group analytics
---   ppg_manager        Runs PPG: assigns PPG work, edits portfolio reporting
+--   ppg_manager        Runs PPG: assigns PPG work, edits holdings + reports
 --   recruiting         Recruiting pipeline and interviews
 --   donor_relations    Donations in/out and the 5% giving target
 -- Every active member also has the base "analyst" abilities.
@@ -528,9 +529,47 @@ create table if not exists public.page_content (
   updated_at timestamptz default now()
 );
 insert into public.page_content (page_slug, content) values
-  ('home', '{}'), ('about', '{}'), ('holdings', '{}'),
+  ('home', '{}'), ('about', '{}'), ('holdings', '{}'), ('placements', '{}'),
   ('portfolio-reporting', '{}'), ('resources', '{}'), ('get-involved', '{}')
 on conflict (page_slug) do nothing;
+
+-- v7: where members and alumni went, shown on the public Placements page
+-- by class. Marketing and co-presidents edit every entry; a member keeps
+-- one entry of their own (member_id), whose name and class follow their
+-- profile.
+create table if not exists public.placements (
+  id         uuid primary key default gen_random_uuid(),
+  member_id  uuid unique references public.members_directory(id) on delete set null,
+  name       text not null,
+  class_year integer not null,
+  role       text not null,
+  company    text not null,
+  sort_order integer not null default 0,
+  created_by uuid references public.members_directory(id) on delete set null,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now(),
+  constraint placements_name_check    check (length(trim(name)) between 1 and 120),
+  constraint placements_year_check    check (class_year between 1990 and 2100),
+  constraint placements_role_check    check (length(trim(role)) between 1 and 160),
+  constraint placements_company_check check (length(trim(company)) between 1 and 160)
+);
+create index if not exists placements_class_idx on public.placements (class_year desc, sort_order, name);
+
+-- v7: notes to whoever maintains the website, sent from the portal.
+create table if not exists public.site_feedback (
+  id         uuid primary key default gen_random_uuid(),
+  member_id  uuid references public.members_directory(id) on delete set null,
+  kind       text not null default 'change',
+  message    text not null,
+  page       text,
+  status     text not null default 'open',
+  created_at timestamptz not null default now(),
+  constraint site_feedback_kind_check    check (kind in ('bug', 'change', 'idea')),
+  constraint site_feedback_status_check  check (status in ('open', 'done')),
+  constraint site_feedback_message_check check (length(trim(message)) between 1 and 4000),
+  constraint site_feedback_page_check    check (page is null or length(page) <= 300)
+);
+create index if not exists site_feedback_created_idx on public.site_feedback (created_at desc);
 
 create table if not exists public.reports (
   id           uuid primary key default gen_random_uuid(),
@@ -713,7 +752,7 @@ do $$
 declare t text;
 begin
   foreach t in array array['member_internal', 'holdings', 'reports', 'candidates',
-                           'interviews', 'donations', 'settings', 'page_content']
+                           'interviews', 'donations', 'settings', 'page_content', 'placements']
   loop
     execute format('drop trigger if exists touch_updated_at on public.%I', t);
     execute format('create trigger touch_updated_at before update on public.%I
@@ -742,6 +781,7 @@ begin
       ('attendance',    'recorded_by', 'always',  'insert or update'),
       ('holdings',      'updated_by',  'always',  'insert or update'),
       ('reports',       'created_by',  'if_null', 'insert'),
+      ('placements',    'created_by',  'if_null', 'insert'),
       ('member_roles',  'granted_by',  'if_null', 'insert'),
       ('interviews',    'created_by',  'if_null', 'insert'),
       ('donations',     'recorded_by', 'if_null', 'insert'),
@@ -912,6 +952,60 @@ drop trigger if exists candidates_before_write on public.candidates;
 create trigger candidates_before_write before insert or update on public.candidates
   for each row execute function public.candidates_before_write();
 
+-- Placements: tidy the text; a member's own entry takes its name and class
+-- from their profile, and only editors can re-point an entry to someone else.
+-- A new entry added by name (e.g. a pasted class list) is linked to the one
+-- member with that name and class who has no entry yet, so it shows on
+-- their My Profile instead of them adding a second one.
+create or replace function public.placements_before_write() returns trigger
+language plpgsql security definer set search_path = '' as $$
+declare
+  v_name text;
+  v_year integer;
+  v_match uuid[];
+begin
+  new.name := trim(new.name);
+  new.role := trim(new.role);
+  new.company := trim(new.company);
+  if tg_op = 'UPDATE' and auth.uid() is not null and not public.can_edit_page('placements') then
+    new.member_id := old.member_id;
+  end if;
+  if tg_op = 'INSERT' and new.member_id is null then
+    select array_agg(m.id) into v_match
+      from public.members_directory m
+     where lower(trim(m.name)) = lower(new.name) and m.class_year = new.class_year
+       and not exists (select 1 from public.placements p where p.member_id = m.id);
+    if cardinality(v_match) = 1 then new.member_id := v_match[1]; end if;
+  end if;
+  if new.member_id is not null then
+    select m.name, m.class_year into v_name, v_year
+      from public.members_directory m where m.id = new.member_id;
+    new.name := coalesce(v_name, new.name);
+    new.class_year := coalesce(v_year, new.class_year);
+  end if;
+  return new;
+end $$;
+
+drop trigger if exists placements_before_write on public.placements;
+create trigger placements_before_write before insert or update on public.placements
+  for each row execute function public.placements_before_write();
+
+-- When a member renames themselves or changes their class, their placement follows.
+create or replace function public.sync_member_placement() returns trigger
+language plpgsql security definer set search_path = '' as $$
+begin
+  if new.name is distinct from old.name or new.class_year is distinct from old.class_year then
+    update public.placements
+       set name = new.name, class_year = coalesce(new.class_year, class_year)
+     where member_id = new.id;
+  end if;
+  return null;
+end $$;
+
+drop trigger if exists sync_member_placement on public.members_directory;
+create trigger sync_member_placement after update of name, class_year on public.members_directory
+  for each row execute function public.sync_member_placement();
+
 -- Activity log for the tables admins care about.
 create or replace function public.log_activity() returns trigger
 language plpgsql security definer set search_path = '' as $$
@@ -940,6 +1034,7 @@ begin
     when tg_table_name = 'settings' then v_row ->> 'key'
     when tg_table_name = 'donations' then v_row ->> 'party'
     when tg_table_name in ('reports', 'candidates') then coalesce(v_row ->> 'title', v_row ->> 'name')
+    when tg_table_name = 'placements' then (v_row ->> 'name') || ' · ' || (v_row ->> 'company')
   end;
 
   insert into public.activity_log (actor_id, action, table_name, record_id, label, data)
@@ -953,7 +1048,8 @@ do $$
 declare t text;
 begin
   foreach t in array array['members_directory', 'member_roles', 'role_requests', 'profile_changes',
-                           'holdings', 'page_content', 'reports', 'settings', 'donations', 'candidates']
+                           'holdings', 'page_content', 'reports', 'settings', 'donations', 'candidates',
+                           'placements']
   loop
     execute format('drop trigger if exists log_activity on public.%I', t);
     execute format('create trigger log_activity after insert or update or delete on public.%I
@@ -985,6 +1081,8 @@ alter table public.holdings enable row level security;
 alter table public.portfolio_snapshots enable row level security;
 alter table public.page_content enable row level security;
 alter table public.reports enable row level security;
+alter table public.placements enable row level security;
+alter table public.site_feedback enable row level security;
 alter table public.resources enable row level security;
 alter table public.announcements enable row level security;
 alter table public.candidates enable row level security;
@@ -1167,6 +1265,25 @@ create policy reports_editor_read on public.reports for select to authenticated
 drop policy if exists reports_write on public.reports;
 create policy reports_write on public.reports for all to authenticated
   using (public.can_manage_reports()) with check (public.can_manage_reports());
+
+-- placements: public; Marketing and admins edit all, members their own ---
+drop policy if exists placements_read on public.placements;
+create policy placements_read on public.placements for select to anon, authenticated using (true);
+drop policy if exists placements_editor on public.placements;
+create policy placements_editor on public.placements for all to authenticated
+  using (public.can_edit_page('placements')) with check (public.can_edit_page('placements'));
+drop policy if exists placements_own on public.placements;
+create policy placements_own on public.placements for all to authenticated
+  using (member_id is not null and member_id = public.current_member_id())
+  with check (member_id is not null and member_id = public.current_member_id());
+
+-- site_feedback: any member can send; admins read and close ------------
+drop policy if exists site_feedback_send on public.site_feedback;
+create policy site_feedback_send on public.site_feedback for insert to authenticated
+  with check (member_id = public.current_member_id() and status = 'open');
+drop policy if exists site_feedback_admin on public.site_feedback;
+create policy site_feedback_admin on public.site_feedback for all to authenticated
+  using (public.is_admin()) with check (public.is_admin());
 
 -- resources & announcements ------------------------------------------
 drop policy if exists resources_read on public.resources;
@@ -1710,6 +1827,37 @@ begin
           '/Website Assets/Portfolio Reporting/Novemeber Report.pdf');
   insert into public.app_migrations (id) values ('seed_reports_v1');
 end $$;
+
+-- v7: the Class of 2026 placements that were listed on the About page.
+do $$
+begin
+  if exists (select 1 from public.app_migrations where id = 'seed_placements_v1')
+     or exists (select 1 from public.placements) then return; end if;
+  insert into public.placements (name, class_year, role, company, sort_order) values
+    ('Sara Wentland',     2026, 'Debt Capital Markets Analyst',                 'Bank of America',    1),
+    ('Matthew Byrnes',    2026, 'Wealth Management Intern',                     'UBS',                2),
+    ('Andrew Burke',      2026, 'Marketing/Sales Analyst',                      'REX Financial',      3),
+    ('Natalia Adamski',   2026, 'Real Estate & Private Markets Summer Analyst', 'UBS',                4),
+    ('Kelsey Volker',     2026, 'Investment and Sales Analyst',                 'PGIM Investments',   5),
+    ('Lila Sullivan',     2026, 'Relationship Manager',                         'MONECO Advisors',    6),
+    ('Matthew Celentano', 2026, 'Audit Intern',                                 'Forvis Mazars',      7),
+    ('Thomas Healey',     2026, 'Expert Services Analyst',                      'Kroll',              8),
+    ('Paul Knieriem',     2026, 'Financial Advisor',                            'Equitable Advisors', 9),
+    ('Brian Burke',       2026, 'Teaching Assistant Intern',                    'Knopman Marks',      10),
+    ('Margaux Doran',     2026, 'Wealth Management Intern',                     'UBS',                11),
+    ('Caleb Birchem',     2026, 'Sales Development Representative',             'GreenIRR',           12);
+  insert into public.app_migrations (id) values ('seed_placements_v1');
+end $$;
+
+-- v7: FIG was founded in 2005 (see the constitution). The homepage had the
+-- old "Established in 2013" text saved; clear it so the corrected default
+-- shows. Text someone has since rewritten is left alone.
+update public.page_content
+   set content = content - 'history_title' - 'history_text'
+ where page_slug = 'home' and content ->> 'history_title' = 'Established in 2013';
+update public.page_content
+   set content = content - 'hero_title'
+ where page_slug = 'about' and content ->> 'hero_title' = 'Established in 2013';
 
 
 -- =====================================================================
