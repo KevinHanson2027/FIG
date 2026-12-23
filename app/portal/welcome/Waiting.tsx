@@ -18,7 +18,7 @@ export default function Waiting({ member, requests }: { member: Member; requests
         <h1>Thanks, {firstName(member.name)}! You&apos;re all set.</h1>
         <p className="lead">Your application is with the co-presidents. You&apos;ll be able to use the full portal as soon as they approve it — usually within a day or two.</p>
 
-        <div style={{ textAlign: 'left', border: '1px solid var(--ui-line)', borderRadius: 12, padding: 16, margin: '0 auto', maxWidth: 440 }}>
+        <div style={{ textAlign: 'left', border: '1px solid var(--ui-line)', borderRadius: 'var(--ui-radius)', padding: 16, margin: '0 auto', maxWidth: 440 }}>
           <dl className="ui-dl">
             <dt>Sector</dt><dd>{member.sector}</dd>
             <dt>Graduation</dt><dd>{member.class_year ?? '—'}</dd>

@@ -4,7 +4,7 @@
 // these in <LivePortfolio>, so every number moves with live prices.
 import { useMemo, useState } from 'react'
 import Link from 'next/link'
-import { ChartLine, ChevronRight, Flame } from 'lucide-react'
+import { ChartLine, ChevronRight } from 'lucide-react'
 import { money } from '@/lib/format'
 import { PORTFOLIO_LEVEL } from '@/lib/portfolio'
 import type { MarketLine } from '@/lib/snapshot'
@@ -32,12 +32,12 @@ export function HomeSnapshot({ lines, quotes: initial, asOf }: {
   const gainPct = value !== null && portfolio.cost > 0 ? portfolio.gain / portfolio.cost : null
 
   return (
-    <section className="ui-card home-snap" aria-label="Portfolio and market snapshot">
+    <section className="ui-card home-snap" aria-label="Portfolio and markets">
       <div className="ui-card-head">
-        <h2><ChartLine size={18} /> Portfolio &amp; market snapshot</h2>
-        <div className="ui-row" style={{ gap: 12 }}>
+        <h2>Portfolio and markets</h2>
+        <div className="ui-row" style={{ gap: 16 }}>
           <LivePrices compact quotedAt={portfolio.quotedAt} asOf={asOf} />
-          <Link href="/portal/portfolio" className="ui-btn ui-btn-ghost ui-btn-sm">Full overview <ChevronRight size={15} /></Link>
+          <Link href="/portal/portfolio" className="ui-btn ui-btn-ghost ui-btn-sm" aria-label="Open portfolio">Open<span className="hide-sm">&nbsp;portfolio</span> <ChevronRight size={16} /></Link>
         </div>
       </div>
 
@@ -54,7 +54,7 @@ export function HomeSnapshot({ lines, quotes: initial, asOf }: {
             <dd><Signed v={today} />{today !== null && <span className="snapshot-dollars"><SignedMoney v={portfolio.dayChange} /></span>}</dd>
           </div>
           <div title="Today's move compared with the S&P 500's, in percentage points">
-            <dt>vs S&amp;P 500 today</dt>
+            <dt>vs S&amp;P 500</dt>
             <dd><Signed v={today !== null && spx !== null ? today - spx : null} points /></dd>
           </div>
           <div title="Unrealized gain on today's holdings against their Fidelity cost basis">
@@ -79,7 +79,8 @@ export function HomeSnapshot({ lines, quotes: initial, asOf }: {
 }
 
 const ALL = 'all'
-const TOP = 6
+/** The same five rows for the whole fund or one sector, so the card never jumps in size. */
+const TOP = 5
 
 /** Panel 2: the holdings that moved most today, for the fund or one sector. */
 export function MoversCard() {
@@ -94,12 +95,11 @@ export function MoversCard() {
   const rows = pool
     .filter(p => p.dayChangePct !== null)
     .sort((a, b) => Math.abs(b.dayChangePct!) - Math.abs(a.dayChangePct!))
-    .slice(0, sector === ALL ? TOP : 12)
+    .slice(0, TOP)
 
   return (
     <Card
-      title={<><Flame size={18} /> Today&apos;s biggest movers</>}
-      description={sector === ALL ? 'Largest moves in the FIG portfolio today' : `${sector} holdings, largest moves first`}
+      title="Biggest movers today"
       actions={
         <select className="ui-select home-filter" aria-label="Movers for sector" value={sector} onChange={e => setSector(e.target.value)}>
           <option value={ALL}>All sectors</option>
@@ -129,7 +129,7 @@ export function MoversCard() {
                 <tr key={p.id}>
                   <td>
                     <div style={{ fontWeight: 700, color: 'var(--ui-ink)' }}>{p.ticker ?? '—'}</div>
-                    <div className="ui-small ui-muted" style={{ maxWidth: 260, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{p.name}</div>
+                    <div className="ui-small ui-muted movers-name">{p.name}</div>
                   </td>
                   <td className="num">{p.price !== null ? <Tick value={p.price}>{money(p.price, true)}</Tick> : '—'}</td>
                   <td className="num"><Delta value={p.dayChangePct} /></td>

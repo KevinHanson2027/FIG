@@ -89,9 +89,9 @@ export default async function ActivityPage({ searchParams }: { searchParams: { a
       </div>
       <section className="ui-card">
         {entries.length === 0 ? <EmptyState icon={<History size={22} />} title="Nothing logged yet" /> : (
-          [...days.entries()].map(([dayLabel, list]) => (
+          [...days.entries()].map(([dayLabel, list], i) => (
             <div key={dayLabel}>
-              <div style={{ padding: '10px 20px', background: '#fafbfc', borderBottom: '1px solid var(--ui-line)', fontSize: '0.75rem', fontWeight: 700, color: 'var(--ui-muted)', textTransform: 'uppercase', letterSpacing: '0.04em' }}>{dayLabel}</div>
+              <div style={{ padding: '12px 24px', background: 'var(--ui-bg)', borderTop: i ? '1px solid var(--ui-line)' : 0, borderBottom: '1px solid var(--ui-line)', fontSize: 'var(--fs-label)', fontWeight: 600, color: 'var(--ui-ink)' }}>{dayLabel}</div>
               <ul className="ui-list">
                 {list.map(e => (
                   <li key={e.id} className="ui-list-item">

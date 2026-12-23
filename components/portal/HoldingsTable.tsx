@@ -26,7 +26,7 @@ const signedMoney = (v: number) => `${v >= 0 ? '+' : '−'}${money(Math.abs(v))}
 
 function Change({ v }: { v: number | null }) {
   if (v === null) return <span className="ui-muted">—</span>
-  return <span className={v > 0 ? 'ui-up' : v < 0 ? 'ui-down' : 'ui-muted'}>{v > 0 ? '▲' : v < 0 ? '▼' : ''} {pct(v)}</span>
+  return <span className={v > 0 ? 'ui-up' : v < 0 ? 'ui-down' : 'ui-muted'}>{pct(v).replace('-', '−')}</span>
 }
 
 function Gain({ value, fraction }: { value: number | null; fraction: number | null }) {

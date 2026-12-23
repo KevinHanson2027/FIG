@@ -26,5 +26,5 @@ export async function PortfolioSnapshot({ snapshots, settings, canEdit }: {
 }
 
 export function SnapshotSkeleton() {
-  return <div className="ui-skeleton" style={{ height: 300, marginBottom: 20, borderRadius: 12 }} />
+  return <div className="ui-skeleton" style={{ height: 300, marginBottom: 24, borderRadius: 8 }} />
 }

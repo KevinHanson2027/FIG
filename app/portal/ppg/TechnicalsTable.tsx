@@ -96,7 +96,7 @@ export default function TechnicalsTable({ rows }: { rows: Row[] }) {
                 <td className="num">{r.beta === null ? '—' : r.beta.toFixed(2)}</td>
                 <td className="num ui-down">{pct(r.drawdown, 1, false)}</td>
                 <td className="nowrap">
-                  {r.trend === 'up' ? <span className="ui-up">▲ Up</span> : r.trend === 'down' ? <span className="ui-down">▼ Down</span> : <span className="ui-muted">—</span>}
+                  {r.trend === 'up' ? <span className="ui-up">Up</span> : r.trend === 'down' ? <span className="ui-down">Down</span> : <span className="ui-muted">—</span>}
                 </td>
               </tr>
             ))}

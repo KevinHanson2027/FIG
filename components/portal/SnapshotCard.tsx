@@ -19,7 +19,7 @@ export function Signed({ v, points = false }: { v: number | null; points?: boole
   if (v === null || !Number.isFinite(v)) return <span className="ui-muted">—</span>
   const up = v > 0, down = v < 0
   const text = points ? `${up ? '+' : down ? '−' : ''}${Math.abs(v * 100).toFixed(2)} pts` : `${up ? '+' : down ? '−' : ''}${Math.abs(v * 100).toFixed(2)}%`
-  return <span className={up ? 'ui-up' : down ? 'ui-down' : 'ui-muted'}>{up ? '▲' : down ? '▼' : ''} {text}</span>
+  return <span className={up ? 'ui-up' : down ? 'ui-down' : 'ui-muted'}>{text}</span>
 }
 
 export function SignedMoney({ v }: { v: number }) {
@@ -39,7 +39,7 @@ export function marketMove(l: MarketLine) {
   if (l.unit === 'yield') {
     if (l.change === null) return <span className="ui-muted">—</span>
     const bp = l.change * 100
-    return <span className={bp > 0 ? 'ui-up' : bp < 0 ? 'ui-down' : 'ui-muted'}>{bp > 0 ? '▲' : bp < 0 ? '▼' : ''} {Math.abs(bp).toFixed(1)} bp</span>
+    return <span className={bp > 0 ? 'ui-up' : bp < 0 ? 'ui-down' : 'ui-muted'}>{bp > 0 ? '+' : bp < 0 ? '−' : ''}{Math.abs(bp).toFixed(1)} bp</span>
   }
   return <Signed v={l.changePct} />
 }

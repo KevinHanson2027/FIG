@@ -88,16 +88,15 @@ export function Shell({ member, access, badges, children }: {
       <div className={`portal${navOpen ? ' nav-open' : ''}`}>
         <aside className="portal-sidebar" id="portal-nav" aria-label="Portal navigation">
           <div style={{ display: 'flex', alignItems: 'center' }}>
-            <Link href="/portal" className="portal-brand" style={{ flex: 1, borderBottom: 0 }}>
+            <Link href="/portal" className="portal-brand" style={{ flex: 1 }}>
               {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src="/Website Assets/Logos/FIG Primary Logo.svg" alt="FIG" />
-              <span>Member<br />Portal</span>
+              <img src="/Website Assets/Logos/FIG Logo Red.svg" alt="FIG" />
+              <span>Member Portal</span>
             </Link>
             <button type="button" className="portal-drawer-close" onClick={() => setNavOpen(false)} aria-label="Close menu" style={{ marginRight: 12 }}>
               <X size={20} />
             </button>
           </div>
-          <div style={{ borderBottom: '1px solid rgba(255,255,255,0.08)' }} />
 
           <nav className="portal-nav">
             {sections.map((section, i) => (
@@ -152,7 +151,7 @@ export function Shell({ member, access, badges, children }: {
             </button>
             <Link href="/portal" aria-label="Portal home">
               {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src="/Website Assets/Logos/FIG Primary Logo.svg" alt="FIG" />
+              <img src="/Website Assets/Logos/FIG Logo Red.svg" alt="FIG" />
             </Link>
             <Link href="/portal/profile" aria-label="My profile">
               <Avatar name={member.name} url={member.headshot_url} size="sm" />

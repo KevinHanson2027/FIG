@@ -157,7 +157,7 @@ function MeetingPanel({ meeting, members, records, canManage }: { meeting: Meeti
       {members.length === 0 ? (
         <EmptyState title="No members to mark" />
       ) : (
-        <div style={{ border: '1px solid var(--ui-line)', borderRadius: 10 }}>
+        <div style={{ border: '1px solid var(--ui-line)', borderRadius: 'var(--ui-radius)' }}>
           <ul className="ui-list">
             {members.map(m => (
               <li key={m.id} className="ui-list-item" style={{ flexWrap: 'wrap', padding: '10px 14px' }}>

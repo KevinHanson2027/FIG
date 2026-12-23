@@ -100,7 +100,7 @@ function TaskGroup({ group }: { group: Group }) {
   }
 
   return (
-    <div style={{ border: '1px solid var(--ui-line)', borderRadius: 10 }}>
+    <div style={{ border: '1px solid var(--ui-line)', borderRadius: 'var(--ui-radius)' }}>
       <button type="button" onClick={() => setExpanded(e => !e)} aria-expanded={expanded}
         style={{ display: 'flex', width: '100%', alignItems: 'center', gap: 10, padding: '12px 14px', background: 'none', border: 0, cursor: 'pointer', textAlign: 'left', font: 'inherit' }}>
         {expanded ? <ChevronDown size={16} /> : <ChevronRight size={16} />}

@@ -146,7 +146,7 @@ export default function LoginForm({ next, initialError, sectors, emailEnabled }:
     </>
   )
   const submit = (label: string, busyLabel: string) => (
-    <button type="submit" className="ui-btn ui-btn-primary ui-btn-block" disabled={busy} style={{ height: 44 }}>{busy ? busyLabel : label}</button>
+    <button type="submit" className="ui-btn ui-btn-primary ui-btn-block" disabled={busy}>{busy ? busyLabel : label}</button>
   )
   const back = <button type="button" className="login-back" onClick={() => switchTo('password')}><ArrowLeft size={16} /> Back to sign in</button>
 
@@ -156,7 +156,7 @@ export default function LoginForm({ next, initialError, sectors, emailEnabled }:
         <div className="login-logo">
           <Link href="/" aria-label="Back to the FIG website">
             {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src="/Website Assets/Logos/FIG Logo.png" alt="Fairfield Investment Group" />
+            <img src="/Website Assets/Logos/FIG Logo Red.svg" alt="Fairfield Investment Group" />
           </Link>
           <h1>{h.title}</h1>
           <p>{h.sub}</p>
@@ -187,7 +187,7 @@ export default function LoginForm({ next, initialError, sectors, emailEnabled }:
             </div>
             {submit('Sign in', 'Signing in…')}
             <p className="login-alt">
-              <span>First time? Use the one-time password from a co-president. You&apos;ll choose your own password next.</span>
+              <span>First time? Use the one-time password from a co&#8209;president. You&apos;ll choose your own password next.</span>
             </p>
           </form>
         ) : mode === 'create' ? (

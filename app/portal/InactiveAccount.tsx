@@ -19,7 +19,7 @@ export default function InactiveAccount({ email, status }: { email: string; stat
       <div className="login-card">
         <div className="login-logo">
           {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src="/Website Assets/Logos/FIG Logo.png" alt="Fairfield Investment Group" />
+          <img src="/Website Assets/Logos/FIG Logo Red.svg" alt="Fairfield Investment Group" />
           <h1>{c.title}</h1>
           <p>{c.body}</p>
         </div>

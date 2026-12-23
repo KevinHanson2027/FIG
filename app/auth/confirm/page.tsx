@@ -15,7 +15,7 @@ export default function ConfirmPage({ searchParams }: { searchParams: { token_ha
       <div className="login-card">
         <div className="login-logo">
           {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src="/Website Assets/Logos/FIG Logo.png" alt="Fairfield Investment Group" />
+          <img src="/Website Assets/Logos/FIG Logo Red.svg" alt="Fairfield Investment Group" />
           <h1>{!valid ? 'This link is incomplete' : isInvite ? 'Welcome to FIG' : 'Sign in to FIG'}</h1>
           <p>
             {!valid

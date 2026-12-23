@@ -1,9 +1,8 @@
 import { Suspense } from 'react'
-import { Newspaper } from 'lucide-react'
 import { requireMember } from '@/lib/auth'
 import { getSectors, getSettings } from '@/lib/data'
 import { firstName, greeting } from '@/lib/format'
-import { Card } from '@/components/portal/ui'
+import { Card, PageHeader } from '@/components/portal/ui'
 import { SelectNav } from '@/components/portal/SelectNav'
 import { ALL_SECTORS, PortfolioNews, newsOptions } from '@/components/portal/PortfolioNews'
 import { OpenCheckIn } from '@/components/portal/OpenCheckIn'
@@ -22,31 +21,29 @@ export default async function PortalHome({ searchParams }: { searchParams: { new
 
   return (
     <>
-      <div className="portal-hello">
-        <div>
-          <h1>{greeting()}, {firstName(member.name)}</h1>
-          <p>{member.title ?? `${member.sector} Analyst`} · {settings.term.name}</p>
-        </div>
-      </div>
+      <PageHeader
+        title={`${greeting()}, ${firstName(member.name)}`}
+        description={`${member.title ?? `${member.sector} Analyst`} · ${settings.term.name}`}
+      />
 
       {/* Only shows while a meeting has check-in open. */}
       <OpenCheckIn member={member} inPpg={access.hasPpg} />
 
-      <Suspense fallback={<div className="ui-skeleton" style={{ height: 250, marginBottom: 20, borderRadius: 12 }} />}>
+      <Suspense fallback={<div className="ui-skeleton" style={{ height: 250, marginBottom: 24, borderRadius: 8 }} />}>
         <SnapshotPanel />
       </Suspense>
 
       <div className="ui-grid ui-grid-2">
-        <Suspense fallback={<div className="ui-skeleton" style={{ height: 360 }} />}>
+        <Suspense fallback={<div className="ui-skeleton" style={{ height: 360, borderRadius: 8 }} />}>
           <MoversPanel />
         </Suspense>
         <Card
-          title={<><Newspaper size={18} /> Portfolio news</>}
+          title="Portfolio news"
           actions={<SelectNav param="news" value={newsSector} label="News for sector" options={newsOptions(investment)} />}
           tight
         >
-          <Suspense key={newsSector} fallback={<div className="ui-skeleton" style={{ height: 300, margin: 20 }} />}>
-            <PortfolioNews sector={newsSector} limit={7} />
+          <Suspense key={newsSector} fallback={<div className="ui-skeleton" style={{ height: 300, margin: 24 }} />}>
+            <PortfolioNews sector={newsSector} limit={5} />
           </Suspense>
         </Card>
       </div>

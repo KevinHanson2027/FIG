@@ -68,13 +68,13 @@ export function Stat({ label, value, sub, icon }: { label: string; value: React.
   )
 }
 
-/** Signed change with direction arrow; color is never the only cue. */
+/** Signed change: the + or − sign carries the direction, so color is never the only cue. */
 export function Delta({ value, money: moneyText }: { value: number | null | undefined; money?: string }) {
   if (value === null || value === undefined || Number.isNaN(value)) return <span className="ui-muted">—</span>
   const up = value > 0, down = value < 0
   return (
     <span className={up ? 'ui-up' : down ? 'ui-down' : 'ui-muted'} style={{ fontWeight: 600, whiteSpace: 'nowrap' }}>
-      {up ? '▲' : down ? '▼' : '•'} {moneyText ? `${moneyText} ` : ''}{pct(value)}
+      {moneyText ? `${moneyText} ` : ''}{pct(value).replace('-', '−')}
     </span>
   )
 }

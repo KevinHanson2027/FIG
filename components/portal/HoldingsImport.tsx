@@ -274,7 +274,7 @@ export function PositionsPreview({ plan, sectors, added, setAdded, sell, setSell
               ? `Checked holdings are marked as sold on ${soldOn} and move to Sold holdings. Uncheck anything FIG still owns.`
               : 'Most current holdings are missing from this file. Check that it’s the right account before marking anything as sold.'}
           </p>
-          <ul className="ui-list" style={{ border: '1px solid var(--ui-line)', borderRadius: 10 }}>
+          <ul className="ui-list" style={{ border: '1px solid var(--ui-line)', borderRadius: 'var(--ui-radius)' }}>
             {missing.map(m => (
               <li key={m.id} className="ui-list-item" style={{ padding: '8px 12px' }}>
                 <label className="ui-check" style={{ flex: 1, alignItems: 'center' }}>

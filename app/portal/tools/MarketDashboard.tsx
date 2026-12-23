@@ -328,7 +328,7 @@ function QuoteTable({ symbols, title, names }: { symbols: string[]; title: strin
                 <div style={{ fontWeight: 600, fontVariantNumeric: 'tabular-nums' }}>{q.price !== null ? `$${q.price.toFixed(2)}` : '—'}</div>
                 {q.changePct !== null && (
                   <div className={q.changePct >= 0 ? 'ui-up' : 'ui-down'} style={{ fontSize: '0.8125rem', fontWeight: 600 }}>
-                    {q.changePct >= 0 ? '▲' : '▼'} {Math.abs(q.changePct * 100).toFixed(2)}%
+                    {q.changePct >= 0 ? '+' : '−'}{Math.abs(q.changePct * 100).toFixed(2)}%
                   </div>
                 )}
               </div>

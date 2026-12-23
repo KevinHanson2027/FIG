@@ -364,7 +364,7 @@ function CandidateDrawer({ candidate: c, interviews, interviewers, sectors, emai
             ))}
           </ul>
           {!['rejected', 'withdrawn', 'accepted'].includes(c.stage) && (
-            <form onSubmit={scheduleInterview} className="ui-form" style={{ gap: 10, marginTop: 10, padding: 12, background: '#fafbfc', borderRadius: 10, border: '1px solid var(--ui-line)' }}>
+            <form onSubmit={scheduleInterview} className="ui-form" style={{ gap: 10, marginTop: 10, padding: 12, background: 'var(--ui-bg)', borderRadius: 'var(--ui-radius)', border: '1px solid var(--ui-line)' }}>
               <div className="ui-label">Schedule an interview</div>
               <select className="ui-select" aria-label="Interviewer" required value={schedule.interviewer} onChange={e => setSchedule(s => ({ ...s, interviewer: e.target.value }))}>
                 {interviewers.map(m => <option key={m.id} value={m.id}>{m.name}{m.leader ? ' ★' : ''} — {m.sector}</option>)}
