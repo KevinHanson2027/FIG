@@ -1,25 +1,12 @@
 import type { Metadata } from 'next'
 import Link from 'next/link'
+import { getPlacements } from '@/lib/data'
 import { getPageText } from '@/lib/getPageContent'
-import { createClient } from '@/lib/supabase/server'
-import { legacyPlacements, plainPlacement } from '@/lib/placements'
-import type { PublicPlacement } from '@/lib/types'
 import { PlacementsDirectory } from '@/components/public/PlacementsDirectory'
 
 export const metadata: Metadata = {
   title: 'Placements',
   description: 'Where Fairfield Investment Group members and alumni work and intern, class by class.',
-}
-
-/** Everyone on the page. A database behind the code still shows a list: names
- *  and companies without photos before schema v9, and the Class of 2026 list
- *  the About page had before v7. */
-async function getPlacements(): Promise<PublicPlacement[]> {
-  const supabase = await createClient()
-  const { data, error } = await supabase.rpc('public_placements')
-  if (!error) return data as PublicPlacement[]
-  const plain = await supabase.from('placements').select('id, name, class_year, role, company, sort_order')
-  return plain.error ? legacyPlacements() : plain.data.map(plainPlacement)
 }
 
 export default async function PlacementsPage() {

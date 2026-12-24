@@ -44,9 +44,6 @@ export default function PageEditor({ pages, slug, saved, updatedAt }: {
     const v = values[f.key] ?? ''
     const set = (val: string) => setValues(x => ({ ...x, [f.key]: val }))
     if (f.type === 'image') return <ImageUpload value={v} onChange={set} bucket="images" pathPrefix="content/" allowUrl />
-    if (f.type === 'select') {
-      return <select id={f.key} className="ui-select" value={v} onChange={e => set(e.target.value)}>{f.options!.map(o => <option key={o.value} value={o.value}>{o.label}</option>)}</select>
-    }
     if (f.type === 'textarea') return <textarea id={f.key} className="ui-textarea" value={v} rows={f.default.length > 200 || f.default.includes('\n') ? 7 : 3} onChange={e => set(e.target.value)} />
     // Plain text even for links: relative paths like /about are valid here.
     return <input id={f.key} className="ui-input" type="text" value={v} onChange={e => set(e.target.value)} />
@@ -66,7 +63,7 @@ export default function PageEditor({ pages, slug, saved, updatedAt }: {
       </div>
 
       {slug === 'holdings' && (
-        <div className="ui-notice ui-notice-info"><div>The report buttons under the holdings come from the <Link className="ui-link" href="/portal/content?tab=reports">Reports</Link> tab.</div></div>
+        <div className="ui-notice ui-notice-info"><div>The holdings on this page come from the <Link className="ui-link" href="/portal/portfolio?tab=holdings">Portfolio</Link>. The report buttons under them come from the <Link className="ui-link" href="/portal/content?tab=reports">Reports</Link> tab.</div></div>
       )}
       {slug === 'members' && (
         <div className="ui-notice ui-notice-info"><div>The people on this page come from the <Link className="ui-link" href="/portal/admin/members">roster</Link>. Members edit their own card under My Profile.</div></div>

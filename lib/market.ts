@@ -42,6 +42,8 @@ function memory<T>(ttl: number, limit = 400) {
 }
 
 const QUOTE_TTL = 5_000
+/** How long to wait for Yahoo to answer before giving up on that request. */
+const QUOTE_WAIT = 5_000
 const recentQuotes = memory<Quote>(QUOTE_TTL)
 /** The last good quote per symbol, used for a while if Yahoo stops answering. */
 const lastGood = memory<Quote>(15 * 60_000, 600)
@@ -124,7 +126,7 @@ function quoteFrom(symbol: string, meta: YahooMeta): Quote | null {
 async function fetchSpark(symbols: string[]): Promise<Record<string, Quote>> {
   const url = `https://query1.finance.yahoo.com/v7/finance/spark?symbols=${encodeURIComponent(symbols.join(','))}&range=1d&interval=1d`
   try {
-    const res = await fetch(url, { headers: HEADERS, cache: 'no-store' })
+    const res = await fetch(url, { headers: HEADERS, cache: 'no-store', signal: AbortSignal.timeout(QUOTE_WAIT) })
     noteStatus(res)
     if (!res.ok) return {}
     const json = await res.json()
@@ -145,7 +147,7 @@ async function fetchSpark(symbols: string[]): Promise<Record<string, Quote>> {
 async function fetchChartQuote(symbol: string): Promise<Quote | null> {
   const url = `https://query2.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(symbol)}?range=1d&interval=1d`
   try {
-    const res = await fetch(url, { headers: HEADERS, cache: 'no-store' })
+    const res = await fetch(url, { headers: HEADERS, cache: 'no-store', signal: AbortSignal.timeout(QUOTE_WAIT) })
     noteStatus(res)
     if (!res.ok) return null
     const meta = (await res.json())?.chart?.result?.[0]?.meta

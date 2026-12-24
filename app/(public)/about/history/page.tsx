@@ -3,7 +3,7 @@ import { paragraphsOf } from '@/lib/format'
 import { getPageText } from '@/lib/getPageContent'
 
 export const metadata: Metadata = {
-  title: 'History, Mission & Values',
+  title: 'History, Mission, & Values',
   description: 'How the Fairfield Investment Group started in 2005, what it does for its members, and the values it runs on.',
 }
 

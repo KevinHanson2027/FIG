@@ -3,7 +3,7 @@ import { isArchived } from '@/lib/archive'
 // Editable fields for each public page. Defaults match what the pages show
 // when nothing has been saved, so "Reset to defaults" restores the original site.
 
-export type FieldType = 'text' | 'textarea' | 'image' | 'url' | 'select'
+export type FieldType = 'text' | 'textarea' | 'image' | 'url'
 
 export type Field = {
   key: string
@@ -11,7 +11,6 @@ export type Field = {
   type: FieldType
   default: string
   hint?: string
-  options?: { value: string; label: string }[]
 }
 
 export type Section = { title: string; fields: Field[] }
@@ -30,10 +29,11 @@ export const PAGES: PageConfig[] = [
     sections: [
       {
         title: 'Hero Banner', fields: [
-          { key: 'hero_image',        label: 'Hero Image',       type: 'image',    default: '/Website Assets/Home/Dolan.jpeg' },
           { key: 'hero_title',        label: 'Hero Title',       type: 'text',     default: 'Fairfield Investment Group' },
           { key: 'hero_btn_text',     label: 'Button Text',      type: 'text',     default: 'Learn More' },
           { key: 'hero_btn_url',      label: 'Button URL',       type: 'url',      default: '/about' },
+          { key: 'hero_placements',   label: 'Rotating Panel — Placements Heading', type: 'text', default: 'Where our members work', hint: 'Above a few people from the Placements page, picked at random on every visit.' },
+          { key: 'hero_holdings',     label: 'Rotating Panel — Holdings Heading',   type: 'text', default: 'What we invest in',      hint: 'Above a few stocks from the portfolio, picked at random on every visit.' },
         ],
       },
       {
@@ -95,6 +95,51 @@ export const PAGES: PageConfig[] = [
     ],
   },
   {
+    slug: 'placements', name: 'Placements', previewPath: '/placements',
+    sections: [
+      {
+        title: 'Hero Banner', fields: [
+          { key: 'hero_image',    label: 'Hero Image',    type: 'image', default: '/Website Assets/Group Photos/Smiling Group Photo %232.JPG' },
+          { key: 'hero_title',    label: 'Hero Title',    type: 'text',  default: 'Placements' },
+          { key: 'hero_subtitle', label: 'Hero Subtitle', type: 'text',  default: 'Where FIG members and alumni are building their careers.' },
+        ],
+      },
+      {
+        title: 'Introduction', fields: [
+          { key: 'intro_title', label: 'Heading',   type: 'text',     default: 'Our Placements' },
+          { key: 'intro_text',  label: 'Paragraph', type: 'textarea', default: PLACEMENTS_TEXT },
+        ],
+      },
+      {
+        title: 'Call to Action', fields: [
+          { key: 'cta_title', label: 'Heading', type: 'text', default: 'Start your career with FIG' },
+          { key: 'cta_btn',   label: 'Button',  type: 'text', default: 'Get Involved', hint: 'Links to the Get Involved page.' },
+        ],
+      },
+    ],
+  },
+  {
+    slug: 'holdings', name: 'Holdings', previewPath: '/holdings',
+    sections: [
+      {
+        title: 'Hero Banner', fields: [
+          { key: 'hero_image', label: 'Hero Image', type: 'image', default: '/Website Assets/Holdings/Our Holdings Header Background.png' },
+          { key: 'hero_title', label: 'Hero Title', type: 'text',  default: 'Portfolio Holdings' },
+        ],
+      },
+      {
+        title: 'Holdings Table', fields: [
+          { key: 'table_title', label: 'Heading', type: 'text', default: 'Live Portfolio Tracker', hint: 'The table lists the holdings in the portal with today’s prices. It never shows share counts, costs or returns.' },
+        ],
+      },
+      {
+        title: 'Reports', fields: [
+          { key: 'reports_title', label: 'Section Heading', type: 'text', default: 'Portfolio Reports', hint: 'Shown under the holdings when at least one report is published (Website Content → Reports).' },
+        ],
+      },
+    ],
+  },
+  {
     slug: 'about', name: 'About Us', previewPath: '/about',
     sections: [
       {
@@ -111,7 +156,7 @@ export const PAGES: PageConfig[] = [
           { key: 'about_p2',    label: 'Paragraph 2', type: 'textarea', default: "FIG's core mandate is to educate all students at Fairfield on the skills needed to become a proficient investor. We achieve this by providing a unique, hands-on opportunity to research and pitch investments, effectively bridging the gap between classroom theory and real-world application." },
           { key: 'about_p3',    label: 'Paragraph 3', type: 'textarea', default: 'Our analysts and members regularly spend time discussing the linkages in the economy, the impact of major market players, central bank policy, and other current events that actively affect financial markets.' },
           { key: 'about_image', label: 'Photo',        type: 'image',    default: '/Website Assets/Group Photos/Smiling Group Photo %231.JPG' },
-          { key: 'history_btn', label: 'Button',       type: 'text',     default: 'Our History, Mission & Values', hint: 'Opens the History, Mission & Values page.' },
+          { key: 'history_btn', label: 'Button',       type: 'text',     default: 'Our History, Mission, & Values', hint: 'Opens the History, Mission, & Values page.' },
         ],
       },
       // The first card is about the Performance Group, so it's put away with it. Its text stays saved.
@@ -159,12 +204,12 @@ export const PAGES: PageConfig[] = [
   },
   {
     // The wording comes from the FIG Constitution.
-    slug: 'history', name: 'History, Mission & Values', previewPath: '/about/history',
+    slug: 'history', name: 'History, Mission, & Values', previewPath: '/about/history',
     sections: [
       {
         title: 'Hero Banner', fields: [
           { key: 'hero_image',    label: 'Hero Image',    type: 'image', default: '/Website Assets/Home/Dolan.jpeg' },
-          { key: 'hero_title',    label: 'Hero Title',    type: 'text',  default: 'History, Mission & Values' },
+          { key: 'hero_title',    label: 'Hero Title',    type: 'text',  default: 'History, Mission, & Values' },
           { key: 'hero_subtitle', label: 'Hero Subtitle', type: 'text',  default: 'Started by a student in 2005 and run by students ever since.' },
         ],
       },
@@ -196,64 +241,6 @@ FIG is still independent today, and students research, debate and decide every i
           { key: 'value2_text',  label: 'Value 2 — Text',  type: 'textarea', default: 'Every conversation is a chance to learn about a field, meet a professional or build a relationship. We expect all members to show up prepared, follow up and treat networking as an opportunity to connect in a new capacity.' },
           { key: 'value3_title', label: 'Value 3',         type: 'text',     default: 'Rise together' },
           { key: 'value3_text',  label: 'Value 3 — Text',  type: 'textarea', default: "Ambition is contagious in the right room. Members share opportunities, help each other prepare and celebrate each other's wins, because the group gets stronger when everyone in it does. We want all our fellow members to succeed, and we expect respect to go both ways." },
-        ],
-      },
-    ],
-  },
-  {
-    slug: 'placements', name: 'Placements', previewPath: '/placements',
-    sections: [
-      {
-        title: 'Hero Banner', fields: [
-          { key: 'hero_image',    label: 'Hero Image',    type: 'image', default: '/Website Assets/Group Photos/Smiling Group Photo %232.JPG' },
-          { key: 'hero_title',    label: 'Hero Title',    type: 'text',  default: 'Placements' },
-          { key: 'hero_subtitle', label: 'Hero Subtitle', type: 'text',  default: 'Where FIG members and alumni are building their careers.' },
-        ],
-      },
-      {
-        title: 'Introduction', fields: [
-          { key: 'intro_title', label: 'Heading',   type: 'text',     default: 'Our Placements' },
-          { key: 'intro_text',  label: 'Paragraph', type: 'textarea', default: PLACEMENTS_TEXT },
-        ],
-      },
-      {
-        title: 'Call to Action', fields: [
-          { key: 'cta_title', label: 'Heading', type: 'text', default: 'Start your career with FIG' },
-          { key: 'cta_btn',   label: 'Button',  type: 'text', default: 'Get Involved', hint: 'Links to the Get Involved page.' },
-        ],
-      },
-    ],
-  },
-  {
-    slug: 'holdings', name: 'Holdings', previewPath: '/holdings',
-    sections: [
-      {
-        title: 'Hero Banner', fields: [
-          { key: 'hero_image', label: 'Hero Image', type: 'image', default: '/Website Assets/Holdings/Our Holdings Header Background.png' },
-          { key: 'hero_title', label: 'Hero Title', type: 'text',  default: 'Portfolio Holdings' },
-        ],
-      },
-      {
-        title: 'Holdings Display', fields: [
-          {
-            key: 'display', label: 'What to show', type: 'select', default: 'sheet',
-            options: [
-              { value: 'sheet', label: 'Embedded Google Sheet' },
-              { value: 'table', label: 'Live table from the member portal (tickers & prices only)' },
-            ],
-            hint: 'The live table uses the holdings PMs keep up to date in the portal. Share counts are never shown publicly.',
-          },
-          { key: 'sheet_title', label: 'Section Title', type: 'text', default: 'Live Portfolio Tracker' },
-          {
-            key: 'sheet_url', label: 'Google Sheet Embed URL', type: 'url',
-            hint: 'In Google Sheets: File → Share → Publish to web → choose "Web page" → copy the URL',
-            default: 'https://docs.google.com/spreadsheets/d/e/2PACX-1vQDYPOaxpRAbVrWFUUrspX2DnOKFDemKW7J55Y93kM_n-wG2xzutbMdWIbZv6aip6CmzNmVh4YaVlKL/pubhtml?gid=706692621&single=true&widget=true&headers=false',
-          },
-        ],
-      },
-      {
-        title: 'Reports', fields: [
-          { key: 'reports_title', label: 'Section Heading', type: 'text', default: 'Portfolio Reports', hint: 'Shown under the holdings when at least one report is published (Website Content → Reports).' },
         ],
       },
     ],

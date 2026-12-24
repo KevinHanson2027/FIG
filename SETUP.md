@@ -4,8 +4,8 @@ This repo is the Fairfield Investment Group website **and** the member portal.
 Everything runs on free tiers: **Vercel** (hosting), **Supabase** (database, logins, file storage)
 and, optionally, a **Gmail** account for sending emails.
 
-- **Public site** — Home, **About** (About Us, Members, and History, Mission & Values), Placements,
-  Holdings (with the portfolio reports) and **Recruiting** (Get Involved, Resources). There's also a
+- **Public site** — Home, Placements, Holdings (with the portfolio reports), **About** (About Us,
+  Members, and History, Mission, & Values) and **Recruiting** (Get Involved, Resources). There's also a
   **Member Login** button (top right), a mobile menu, and an **Apply now** button on Get Involved
   that opens the application form set in Recruiting → Settings.
 - **Member portal** (`/portal`) — everyone gets their own login. Four sections for everyone
@@ -213,7 +213,8 @@ Everyone who had the role has it again right away.
   **Portfolio → Update from Fidelity**. Add the purchase date for anything new in the
   preview. If FIG sold something, also add the sale on **Closed positions** (step 8). The top of the Portfolio page shows when
   the last positions file was uploaded and by whom, and turns amber once the numbers are over a
-  month old.
+  month old. The website's Holdings page lists the same holdings with today's prices, and never
+  shows share counts, costs or returns.
 - **Portfolio tabs:** Overview (fund value, 1D / 1M / YTD, vs. the S&P 500, best and worst
   holdings, markets and the economy), Holdings, Allocation, Closed positions, Heatmap, Calendar and
   Markets. Closed positions changes when a sale is added. The rest updates on its own:
@@ -257,8 +258,11 @@ Everyone who had the role has it again right away.
     Anyone already on the page is left out, so you can paste a running list again as it grows.
   - The list shows what a card is missing, such as **No photo or LinkedIn yet**.
 - **Website text and photos:** **Website → Pages** has a tab for each public page. The History,
-  Mission & Values text comes from FIG's Constitution, so if the Constitution changes, change that
+  Mission, & Values text comes from FIG's Constitution, so if the Constitution changes, change that
   page too.
+- **Homepage panel:** the slides at the top take turns between members' placements and FIG's stocks.
+  Every visit picks different ones at random, so there's nothing to update. Only people with a photo
+  are picked.
 - **Website feedback:** anyone can send a bug, change or idea from the sidebar. It's emailed to
   `SITE_OWNER_EMAIL` (or the co-presidents) and listed in **Control Panel → Website feedback**,
   where **Copy open feedback** copies every open request as plain text for whoever makes the

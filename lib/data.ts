@@ -3,7 +3,8 @@ import { cache } from 'react'
 import { createClient } from '@/lib/supabase/server'
 import { isTeamArchived } from '@/lib/archive'
 import { termFor, todayET } from '@/lib/format'
-import type { Sector, SettingsMap } from '@/lib/types'
+import { legacyPlacements, plainPlacement } from '@/lib/placements'
+import type { PublicHolding, PublicPlacement, Sector, SettingsMap } from '@/lib/types'
 
 export const DEFAULT_SETTINGS: SettingsMap = {
   term: { name: 'Current term', starts_on: '2026-08-31' },
@@ -36,6 +37,24 @@ export const getSectors = cache(async (includeInactive = false): Promise<Sector[
   const rows = error || !data?.length ? FALLBACK_SECTORS : (data as Sector[])
   return rows.filter(s => !isTeamArchived(s.slug))
 })
+
+/** Everyone on the Placements page. A database behind the code still gives a
+ *  list: names and companies without photos before schema v9, and the Class of
+ *  2026 list the About page had before v7. */
+export async function getPlacements(): Promise<PublicPlacement[]> {
+  const supabase = await createClient()
+  const { data, error } = await supabase.rpc('public_placements')
+  if (!error) return data as PublicPlacement[]
+  const plain = await supabase.from('placements').select('id, name, class_year, role, company, sort_order')
+  return plain.error ? legacyPlacements() : plain.data.map(plainPlacement)
+}
+
+/** What the fund holds now, in sector order, without sizes or costs. */
+export async function getPublicHoldings(): Promise<PublicHolding[]> {
+  const supabase = await createClient()
+  const { data } = await supabase.rpc('public_holdings')
+  return (data ?? []) as PublicHolding[]
+}
 
 /** Settings the viewer can read, merged over defaults. The term always comes
  *  from the calendar, and the recruiting cycle follows it unless recruiting

@@ -1,21 +1,54 @@
 import Link from 'next/link'
+import { ArrowRight } from 'lucide-react'
+import { getPlacements, getPublicHoldings } from '@/lib/data'
 import { getPageText } from '@/lib/getPageContent'
+import { Carousel, type Slide } from '@/components/public/Carousel'
+import { HoldingTiles } from '@/components/public/Holdings'
+import { PlacementTile } from '@/components/public/PlacementTile'
 
 export const metadata = { title: 'Home' }
 
+/** The panel at the top: slides of each kind, and how many people and stocks are on one. */
+const SLIDES = 3
+const PEOPLE = 3
+const STOCKS = 9
+
+/** In a new random order, so every visit shows a different few and everyone gets a turn. */
+function shuffled<T>(list: T[]): T[] {
+  return list.map(item => ({ item, order: Math.random() })).sort((a, b) => a.order - b.order).map(x => x.item)
+}
+
 export default async function HomePage() {
-  const c = await getPageText('home')
+  const [c, placements, holdings] = await Promise.all([getPageText('home'), getPlacements(), getPublicHoldings()])
+
+  const people = shuffled(placements.filter(p => p.headshot_url))
+  const stocks = shuffled(holdings.filter(h => h.ticker && h.asset_type === 'equity'))
+  const slide = (title: string, href: string, what: string, children: React.ReactNode): Slide => ({
+    title,
+    body: (
+      <>
+        <div className="carousel-head"><h2>{title}</h2><Link href={href} aria-label={`See all ${what}`}>See all <ArrowRight size={16} aria-hidden /></Link></div>
+        {children}
+      </>
+    ),
+  })
+  const slides: Slide[] = []
+  for (let i = 0; i < SLIDES; i++) {
+    const three = people.slice(i * PEOPLE, (i + 1) * PEOPLE)
+    const nine = stocks.slice(i * STOCKS, (i + 1) * STOCKS)
+    if (three.length) slides.push(slide(c('hero_placements'), '/placements', 'placements', <ul className="person-grid">{three.map(p => <PlacementTile key={p.id} p={p} photos priority={i === 0} />)}</ul>))
+    if (nine.length) slides.push(slide(c('hero_holdings'), '/holdings', 'holdings', <HoldingTiles stocks={nine} />))
+  }
 
   return (
     <>
-      <section className="hero hero-reporting-style">
-        {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img src={c('hero_image', '/Website Assets/Home/Dolan.jpeg')} alt="Fairfield University Campus" />
-        <div className="hero-content">
-          <h1>{c('hero_title', 'Fairfield Investment Group')}</h1>
-          <Link href={c('hero_btn_url', '/about')} className="btn">
-            {c('hero_btn_text', 'Learn More')}
-          </Link>
+      <section className="home-hero">
+        <div className="home-hero-inner">
+          <div className="home-hero-title">
+            <h1>{c('hero_title')}</h1>
+            <Link href={c('hero_btn_url')} className="btn">{c('hero_btn_text')}</Link>
+          </div>
+          {slides.length > 0 && <Carousel label="Our placements and holdings" slides={slides} />}
         </div>
       </section>
 

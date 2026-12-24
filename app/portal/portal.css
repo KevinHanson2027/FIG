@@ -425,13 +425,7 @@ a.portal-action:hover { border-color: var(--ui-line-strong); background: var(--u
   .onboard-card h1 { font-size: 1.5rem; }
 }
 
-/* ---------- Company logos ---------- */
-.stock-logo {
-  display: inline-grid; place-items: center; flex: none; width: 32px; height: 32px; overflow: hidden;
-  border: 1px solid var(--ui-line); border-radius: 8px; background: #fff;
-}
-.stock-logo img { display: block; width: 100%; height: 100%; object-fit: contain; }
-.stock-logo-plain { background: var(--ui-hover); color: var(--ui-muted); font-size: var(--fs-label); font-weight: 600; }
+/* ---------- Company logos (.stock-logo itself is in globals.css) ---------- */
 .stock-cell { display: flex; align-items: center; gap: 12px; }
 
 /* ---------- Holdings ---------- */

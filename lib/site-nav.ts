@@ -5,16 +5,16 @@ export type NavGroup = { label: string; pages: NavPage[] }
 
 export const SITE_NAV: (NavPage | NavGroup)[] = [
   { label: 'Home', href: '/' },
+  { label: 'Placements', href: '/placements' },
+  { label: 'Holdings', href: '/holdings' },
   {
     label: 'About',
     pages: [
       { label: 'About Us', href: '/about' },
       { label: 'Members', href: '/members' },
-      { label: 'History, Mission & Values', href: '/about/history' },
+      { label: 'History, Mission, & Values', href: '/about/history' },
     ],
   },
-  { label: 'Placements', href: '/placements' },
-  { label: 'Holdings', href: '/holdings' },
   {
     label: 'Recruiting',
     pages: [

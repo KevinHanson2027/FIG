@@ -173,6 +173,9 @@ export type Holding = {
   updated_at: string
 }
 
+/** What the public website may know about a holding (public_holdings in schema.sql). */
+export type PublicHolding = Pick<Holding, 'ticker' | 'name' | 'sector' | 'asset_type'>
+
 /** Something FIG bought and has sold: one row per purchase date and sale date. */
 export type ClosedTrade = {
   id: string
