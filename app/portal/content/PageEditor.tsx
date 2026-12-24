@@ -68,6 +68,9 @@ export default function PageEditor({ pages, slug, saved, updatedAt }: {
       {slug === 'holdings' && (
         <div className="ui-notice ui-notice-info"><div>The report buttons under the holdings come from the <Link className="ui-link" href="/portal/content?tab=reports">Reports</Link> tab.</div></div>
       )}
+      {slug === 'members' && (
+        <div className="ui-notice ui-notice-info"><div>The people on this page come from the <Link className="ui-link" href="/portal/admin/members">roster</Link>. Members edit their own card under My Profile.</div></div>
+      )}
       {slug === 'placements' && (
         <div className="ui-notice ui-notice-info"><div>The names on this page come from the <Link className="ui-link" href="/portal/content?tab=placements">Placements</Link> tab.</div></div>
       )}

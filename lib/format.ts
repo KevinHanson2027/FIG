@@ -144,6 +144,11 @@ export function firstName(name: string) {
   return name.trim().split(/\s+/)[0] ?? name
 }
 
+/** Text split into paragraphs on its line breaks. */
+export function paragraphsOf(text: string | null | undefined) {
+  return (text ?? '').split(/\n+/).map(p => p.trim()).filter(Boolean)
+}
+
 export function initials(name: string) {
   return name.split(/\s+/).filter(Boolean).slice(0, 2).map(w => w[0]?.toUpperCase()).join('') || '?'
 }

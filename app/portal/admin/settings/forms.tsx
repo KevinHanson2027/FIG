@@ -131,7 +131,7 @@ export function SectorsEditor({ sectors }: { sectors: Sector[] }) {
   return (
     <section className="ui-card">
       <div className="ui-card-head">
-        <div><h2><Layers size={18} /> Sectors &amp; teams</h2><p>Used for member pages, the Members menu on the website, PM teams and holdings.</p></div>
+        <div><h2><Layers size={18} /> Sectors &amp; teams</h2><p>Used for the filters on the website&apos;s Members page, PM teams and holdings.</p></div>
         <button type="button" className="ui-btn ui-btn-secondary ui-btn-sm" onClick={() => setEditing('new')}><Plus size={15} /> Add sector</button>
       </div>
       <div className="ui-table-wrap">
@@ -141,7 +141,7 @@ export function SectorsEditor({ sectors }: { sectors: Sector[] }) {
             {sectors.map(s => (
               <tr key={s.name}>
                 <td style={{ fontWeight: 600, color: 'var(--ui-ink)' }}>{s.name}</td>
-                <td className="ui-small"><code className="ui-code">/members/{s.slug}</code></td>
+                <td className="ui-small"><code className="ui-code">/members?team={s.slug}</code></td>
                 <td className="ui-small">{KIND_LABEL[s.kind]}</td>
                 <td>{s.benchmark ?? '—'}</td>
                 <td className="num">{s.sort_order}</td>
@@ -183,7 +183,7 @@ function SectorForm({ sector, nextOrder, onClose }: { sector: Sector | null; nex
       </>}>
       <form id="sector-form" onSubmit={save} className="ui-form-grid">
         <div className="ui-field"><label htmlFor="sf-name">Name</label><input id="sf-name" className="ui-input" required value={f.name} onChange={e => setF(x => ({ ...x, name: e.target.value, slug: sector ? x.slug : slugify(e.target.value) }))} /></div>
-        <div className="ui-field"><label htmlFor="sf-slug">Web address</label><input id="sf-slug" className="ui-input" value={f.slug} onChange={e => setF(x => ({ ...x, slug: slugify(e.target.value) }))} /><span className="ui-hint">/members/{f.slug || '…'}</span></div>
+        <div className="ui-field"><label htmlFor="sf-slug">Web address</label><input id="sf-slug" className="ui-input" value={f.slug} onChange={e => setF(x => ({ ...x, slug: slugify(e.target.value) }))} /><span className="ui-hint">/members?team={f.slug || '…'}</span></div>
         <div className="ui-field">
           <label htmlFor="sf-kind">Type</label>
           <select id="sf-kind" className="ui-select" value={f.kind} onChange={e => setF(x => ({ ...x, kind: e.target.value as SectorKind }))}>

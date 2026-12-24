@@ -2,9 +2,9 @@ import type { Metadata } from 'next'
 import Link from 'next/link'
 import { getPageText } from '@/lib/getPageContent'
 import { createClient } from '@/lib/supabase/server'
-import { groupByClass, legacyPlacements, plainPlacement } from '@/lib/placements'
+import { legacyPlacements, plainPlacement } from '@/lib/placements'
 import type { PublicPlacement } from '@/lib/types'
-import { PlacementTile } from '@/components/public/PlacementTile'
+import { PlacementsDirectory } from '@/components/public/PlacementsDirectory'
 
 export const metadata: Metadata = {
   title: 'Placements',
@@ -24,14 +24,13 @@ async function getPlacements(): Promise<PublicPlacement[]> {
 
 export default async function PlacementsPage() {
   const [c, list] = await Promise.all([getPageText('placements'), getPlacements()])
-  const classes = groupByClass(list)
 
   return (
     <>
-      <section className="placements-hero">
+      <section className="page-hero">
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img src={c('hero_image')} alt="Fairfield Investment Group members" />
-        <div className="placements-hero-content">
+        <div className="page-hero-content">
           <h1>{c('hero_title')}</h1>
           <p>{c('hero_subtitle')}</p>
         </div>
@@ -42,18 +41,9 @@ export default async function PlacementsPage() {
         <p>{c('intro_text')}</p>
       </section>
 
-      <section className="placements-classes" aria-label="Placements by class">
-        {classes.length === 0 ? (
-          <p className="placements-empty">Placements are coming soon.</p>
-        ) : classes.map(cls => (
-          <div key={cls.year} className="placements-class">
-            <h3>Class of {cls.year}</h3>
-            <ul className="placements-grid">
-              {cls.items.map(p => <PlacementTile key={p.id} p={p} photos={cls.items.some(x => x.headshot_url)} />)}
-            </ul>
-          </div>
-        ))}
-      </section>
+      {list.length > 0
+        ? <PlacementsDirectory placements={list} />
+        : <p className="directory-none">Placements are coming soon.</p>}
 
       <section className="placements-cta">
         <h2>{c('cta_title')}</h2>

@@ -4,19 +4,22 @@ import { ExternalLink, ImagePlus, RotateCcw, Send, Trash2, Upload } from 'lucide
 import { createClient } from '@/lib/supabase/client'
 import { isTeamArchived } from '@/lib/archive'
 import { BIO_MAX, checkProfile, publishProfile, type ProfileDraft } from '@/lib/profile'
-import { MemberBio, MemberCard, PmSpotlight, isPortfolioManager, type PublicMember } from '@/components/public/MemberProfile'
+import type { PublicMember } from '@/lib/members'
+import { LeaderCard, MemberBio, MemberCard } from '@/components/public/MemberProfile'
 import { uploadImage } from '@/components/portal/ImageUpload'
 import { useMutation } from '@/components/portal/feedback'
 
 type Props = {
   member: PublicMember & { is_public: boolean }
   sectorName: string
+  /** Whether they get the leadership card on the Members page. */
+  leader: boolean
   publicUrl: string | null
 }
 
 const inert = { inert: '' } as Record<string, string>
 
-export default function ProfileEditor({ member, sectorName, publicUrl }: Props) {
+export default function ProfileEditor({ member, sectorName, leader, publicUrl }: Props) {
   const initial: ProfileDraft = { name: member.name, headshot_url: member.headshot_url ?? '', linkedin_url: member.linkedin_url ?? '', bio: member.bio ?? '' }
   const [saved, setSaved] = useState(initial)
   const [draft, setDraft] = useState(initial)
@@ -24,7 +27,7 @@ export default function ProfileEditor({ member, sectorName, publicUrl }: Props) 
   const [pane, setPane] = useState<'edit' | 'preview'>('edit')
   const { run, pending } = useMutation()
 
-  const pageHidden = isTeamArchived(sectorName)
+  const hidden = isTeamArchived(sectorName)
   const dirty = (Object.keys(draft) as (keyof ProfileDraft)[]).some(k => draft[k] !== saved[k])
   const problem = checkProfile(draft)
   const set = <K extends keyof ProfileDraft>(k: K) => (v: string) => setDraft(d => ({ ...d, [k]: v }))
@@ -53,7 +56,6 @@ export default function ProfileEditor({ member, sectorName, publicUrl }: Props) 
     bio: draft.bio.trim() || null,
   }
   const href = publicUrl ?? '#'
-  const pm = isPortfolioManager(member)
 
   return (
     <div className="pe">
@@ -118,27 +120,29 @@ export default function ProfileEditor({ member, sectorName, publicUrl }: Props) 
         <div className="pe-site" key={pane} {...inert}>
           {view === 'card' ? (
             <div className="pe-stage">
-              <Scaled width={pm ? 760 : 270}>
-                {pm ? <PmSpotlight m={preview} href={href} /> : <MemberCard m={preview} href={href} />}
+              <Scaled className={leader ? 'pe-leader' : 'pe-member'}>
+                {leader
+                  ? <ul className="leader-grid"><LeaderCard m={preview} href={href} /></ul>
+                  : <ul className="person-grid"><MemberCard m={preview} href={href} /></ul>}
               </Scaled>
             </div>
           ) : (
-            <Scaled width={1000}>
-              <MemberBio m={preview} sectorName={sectorName} backHref={href} heroHeight={300} />
+            <Scaled className="pe-page">
+              <MemberBio m={preview} heroHeight={300} />
             </Scaled>
           )}
         </div>
         <p className="ui-hint pe-caption">
-          {dirty ? 'Preview of your unpublished changes.' : pageHidden ? 'How you’ll look on the website.' : 'This is exactly how you appear on the website.'}
-          {pageHidden ? ` The ${sectorName} page is hidden for now.` : view === 'card' ? ` Shown on the ${sectorName} page.` : ''}
+          {dirty ? 'Preview of your unpublished changes.' : hidden ? 'How you’ll look on the website.' : 'This is exactly how you appear on the website.'}
+          {hidden ? ` The ${sectorName} team is hidden for now.` : view === 'card' ? ' Shown on the Members page.' : ''}
         </p>
       </aside>
     </div>
   )
 }
 
-/** Renders the public site's markup at its real width, scaled down to fit. */
-function Scaled({ width, children }: { width: number; children: React.ReactNode }) {
+/** Renders the public site's markup at its real width (set in portal.css), scaled down to fit. */
+function Scaled({ className, children }: { className: string; children: React.ReactNode }) {
   const outer = useRef<HTMLDivElement>(null)
   const inner = useRef<HTMLDivElement>(null)
   const [scale, setScale] = useState(1)
@@ -148,7 +152,7 @@ function Scaled({ width, children }: { width: number; children: React.ReactNode 
     const o = outer.current, i = inner.current
     if (!o || !i) return
     const measure = () => {
-      const s = Math.min(1, o.clientWidth / width)
+      const s = Math.min(1, o.clientWidth / i.offsetWidth)
       setScale(s)
       setHeight(i.offsetHeight * s)
     }
@@ -157,11 +161,11 @@ function Scaled({ width, children }: { width: number; children: React.ReactNode 
     ro.observe(o)
     ro.observe(i)
     return () => ro.disconnect()
-  }, [width])
+  }, [])
 
   return (
-    <div ref={outer} style={{ height, overflow: 'hidden' }}>
-      <div ref={inner} style={{ width, transform: `scale(${scale})`, transformOrigin: 'top left', margin: scale === 1 ? '0 auto' : undefined }}>
+    <div ref={outer} style={{ height }}>
+      <div ref={inner} className={className} style={{ transform: `scale(${scale})`, transformOrigin: 'top left', margin: scale === 1 ? '0 auto' : undefined }}>
         {children}
       </div>
     </div>

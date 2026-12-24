@@ -7,7 +7,7 @@ import type { Audience, Role } from '@/lib/types'
 export type Area = 'marketing' | 'ppg' | 'donors'
 
 export const ARCHIVED: readonly Area[] = [
-  'marketing', // the Marketing team, its member page and its role
+  'marketing', // the Marketing team, its members on the website and its role
   'ppg',       // the Portfolio Performance Group: its page, meetings, files and roles
   'donors',    // Donor Relations: its page, role and giving policy
 ]

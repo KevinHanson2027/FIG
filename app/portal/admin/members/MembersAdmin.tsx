@@ -286,7 +286,7 @@ function EditMember({ row, sectors, onClose }: { row: AdminRow; sectors: SectorI
             <select id="em-sector" className="ui-select" value={f.sector} onChange={set('sector')}>{withSaved(sectors.map(s => s.name), m.sector).map(s => <option key={s}>{s}</option>)}</select>
           </div>
           <div className="ui-field"><label htmlFor="em-year">Graduation year</label><input id="em-year" className="ui-input" inputMode="numeric" value={f.class_year} onChange={set('class_year')} /></div>
-          <div className="ui-field"><label htmlFor="em-order">Order on sector page</label><input id="em-order" className="ui-input" type="number" value={f.sort_order} onChange={set('sort_order')} /><span className="ui-hint">Lower numbers show first (PMs usually 0).</span></div>
+          <div className="ui-field"><label htmlFor="em-order">Order in their sector</label><input id="em-order" className="ui-input" type="number" value={f.sort_order} onChange={set('sort_order')} /><span className="ui-hint">Lower numbers show first (PMs usually 0).</span></div>
           <div className="ui-field span-2"><label htmlFor="em-li">LinkedIn</label><input id="em-li" className="ui-input" value={f.linkedin_url} onChange={set('linkedin_url')} /></div>
           <div className="ui-field span-2"><label htmlFor="em-bio">Bio</label><textarea id="em-bio" className="ui-textarea" rows={6} value={f.bio} onChange={set('bio')} /></div>
         </div>

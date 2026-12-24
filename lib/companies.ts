@@ -76,6 +76,12 @@ export function sameCompany(a: string, b: string) {
   return x === y || (BY_KEY.has(x) && BY_KEY.get(x) === BY_KEY.get(y))
 }
 
+/** Every name a company goes by, so searching "BofA" finds Bank of America. */
+export function companyNames(name: string) {
+  const known = BY_KEY.get(companyKey(name))
+  return [name, known?.name, ...(known?.also ?? [])].join(' ')
+}
+
 /** Where a company's name and logo link to, and the logo itself. */
 export function companyInfo(name: string, website?: string | null): { site: string | null; logo: string | null } {
   const known = BY_KEY.get(companyKey(name))

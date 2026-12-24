@@ -2,6 +2,7 @@ import { isRoleArchived, withSaved } from '@/lib/archive'
 import { requireMember } from '@/lib/auth'
 import { createClient } from '@/lib/supabase/server'
 import { getSectors } from '@/lib/data'
+import { isLeader } from '@/lib/members'
 import type { MemberInternal, Placement, ProfileChange, RoleRequest } from '@/lib/types'
 import { PageHeader } from '@/components/portal/ui'
 import { ProfileTabs } from './ProfileTabs'
@@ -15,7 +16,7 @@ export default async function ProfilePage({ searchParams }: { searchParams: { ta
   const { member, roles } = await requireMember()
   const tab = searchParams.tab === 'plans' ? 'plans' : 'profile'
   const sectors = await getSectors()
-  const slug = sectors.find(s => s.name === member.sector)?.slug
+  const team = sectors.find(s => s.name === member.sector)
 
   const supabase = await createClient()
 
@@ -29,7 +30,8 @@ export default async function ProfilePage({ searchParams }: { searchParams: { ta
         <ProfileEditor
           member={member}
           sectorName={member.sector}
-          publicUrl={member.is_public && slug ? `/members/${slug}/${member.id}` : null}
+          leader={isLeader(member.title, team)}
+          publicUrl={member.is_public && team ? `/members/${team.slug}/${member.id}` : null}
         />
         {!placementRes.error && (
           <PlacementCard

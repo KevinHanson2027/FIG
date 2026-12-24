@@ -3,7 +3,7 @@ import Link from 'next/link'
 import { isArchived } from '@/lib/archive'
 import { getPageText } from '@/lib/getPageContent'
 
-export const metadata: Metadata = { title: 'About' }
+export const metadata: Metadata = { title: 'About Us' }
 
 export default async function AboutPage() {
   const c = await getPageText('about')
@@ -26,6 +26,7 @@ export default async function AboutPage() {
             <p>{c('about_p1')}</p>
             <p>{c('about_p2')}</p>
             <p>{c('about_p3')}</p>
+            <Link href="/about/history" className="btn">{c('history_btn')}</Link>
           </div>
           <div className="about-image">
             {/* eslint-disable-next-line @next/next/no-img-element */}

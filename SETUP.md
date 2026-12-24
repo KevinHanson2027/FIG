@@ -4,10 +4,10 @@ This repo is the Fairfield Investment Group website **and** the member portal.
 Everything runs on free tiers: **Vercel** (hosting), **Supabase** (database, logins, file storage)
 and, optionally, a **Gmail** account for sending emails.
 
-- **Public site** — Home, About, Holdings (with the portfolio reports), Members, Placements,
-  Resources and Get Involved, plus a **Member Login** button (top right), a mobile menu, and an
-  **Apply now** button on Get Involved that opens the application form set in
-  Recruiting → Settings.
+- **Public site** — Home, **About** (About Us, Members, and History, Mission & Values), Placements,
+  Holdings (with the portfolio reports) and **Recruiting** (Get Involved, Resources). There's also a
+  **Member Login** button (top right), a mobile menu, and an **Apply now** button on Get Involved
+  that opens the application form set in Recruiting → Settings.
 - **Member portal** (`/portal`) — everyone gets their own login. Four sections for everyone
   (Home, Portfolio, Sector Workspace, My Profile), plus a workspace for each role they hold and a
   **Website feedback** button at the bottom of the sidebar.
@@ -191,16 +191,16 @@ A member can have several. Everyone is an **Analyst**.
 ### Archived for now
 
 **Marketing**, the **Portfolio Performance Group (PPG)** and **Donor Relations** are put away until
-FIG needs them. Their pages, menu items and roles don't show in the portal, and Marketing's member
-page and the PPG card on the About page don't show on the website. Nothing was deleted: the people
-stay on the roster with their roles, files and records saved.
+FIG needs them. Their pages, menu items and roles don't show in the portal, and Marketing's members
+and the PPG card on the About page don't show on the website. Nothing was deleted: the people stay
+on the roster with their roles, files and records saved.
 
 To bring one back, delete its line from `ARCHIVED` at the top of `lib/archive.ts` and deploy.
 Everyone who had the role has it again right away.
 
 | Area | What comes back |
 |---|---|
-| Marketing | The team's page in the website's Members menu. The Marketing role: edit text, links and images on every page; keep the Placements list; publish reports |
+| Marketing | The team and its members on the website's Members page. The Marketing role: edit text, links and images on every page; keep the Placements list; publish reports |
 | PPG | The Performance Group page: analytics (risk, technicals, correlation, sector vs ETF), files, assignments and meetings. PPG managers can also run Update from Fidelity, edit the calendar, and edit the Holdings page and its reports |
 | Donor Relations | Its page: gifts received, donations made, the 5% giving target and receipts to send |
 
@@ -237,10 +237,18 @@ Everyone who had the role has it again right away.
   behind the Apply button on Get Involved; leave it blank to use the built-in application).
   New candidates go into the current semester's cycle unless recruiting names one. Schedule interviews from a candidate's card;
   interviewers fill in scorecards under **Sector Workspace → Interviews**.
-- **Placements:** the public Placements page has a card for each person, newest class first:
-  photo, name, FIG title, LinkedIn, and their company's logo and name (which link to its website)
-  with their role. Members add their own from My Profile. A co-president can add the rest
-  under **Website → Placements**:
+- **Members:** the public Members page lists everyone on the roster whose profile is visible, with
+  the Executive Leadership Team first in wider cards. Visitors can search, or pick a team on the
+  left. New members, sector moves and new titles show up on their own.
+  - The leadership card goes to the Executive Board and to anyone with a leadership title, such as
+    Portfolio Manager. Set titles in **Control Panel → Members & roles**.
+  - Teams follow the order in **Settings → Sectors & teams**. Within a team, people follow the
+    **Order in their sector** set in **Members & roles**, then their names.
+- **Placements:** the public Placements page opens on the newest class that has a placement.
+  Visitors can search by name, company or role, or pick another class on the left. Each card has
+  the person's photo, name, FIG title and LinkedIn, and their company's logo and name (which link to
+  its website) with their role. Members add their own from My Profile. A co-president can add the
+  rest under **Website → Placements**:
   - **Add placement** adds one person. Pick their roster profile and the photo, LinkedIn and title
     come from it. The title gets “Former” in front when they graduate; type a **FIG title** to
     show something else. For someone who isn't on the roster, fill in the details there.
@@ -248,6 +256,9 @@ Everyone who had the role has it again right away.
     spreadsheet work too, and a `Class of 2028` line sets the class for the lines below it.
     Anyone already on the page is left out, so you can paste a running list again as it grows.
   - The list shows what a card is missing, such as **No photo or LinkedIn yet**.
+- **Website text and photos:** **Website → Pages** has a tab for each public page. The History,
+  Mission & Values text comes from FIG's Constitution, so if the Constitution changes, change that
+  page too.
 - **Website feedback:** anyone can send a bug, change or idea from the sidebar. It's emailed to
   `SITE_OWNER_EMAIL` (or the co-presidents) and listed in **Control Panel → Website feedback**,
   where **Copy open feedback** copies every open request as plain text for whoever makes the
@@ -294,7 +305,7 @@ Gmail should be owned by a shared FIG account or passed to the incoming co-presi
 - **No admins left** (shouldn't happen — the database blocks removing the last one). In the SQL
   Editor:
   `insert into member_roles (member_id, role) select id, 'admin' from members_directory where email = 'you@student.fairfield.edu';`
-- **Member page shows “profiles are being updated”** — run `supabase/schema.sql` (step 1).
+- **The Members page says “Member profiles are being updated”** — run `supabase/schema.sql` (step 1).
 - **Update from Fidelity says the database needs the latest update** — run `supabase/schema.sql`
   (step 1), then try again.
 - **Closed positions says it needs the latest database update** — run `supabase/schema.sql`
@@ -327,8 +338,16 @@ Gmail should be owned by a shared FIG account or passed to the incoming co-presi
 - Key folders: `app/(public)` website · `app/portal` portal · `app/portal/admin` Control Panel ·
   `app/portal/welcome` onboarding · `components/portal` UI kit (`ui.tsx`, `charts.tsx`, …) ·
   `lib/roles.ts` what each role unlocks · `lib/cms.ts` editable website fields ·
-  `components/public/MemberProfile.tsx` the member card and bio page, shared by the public
-  Members pages and the profile editor's live preview (change it once, both update).
+  `components/public/MemberProfile.tsx` the member card, leadership card and bio page, shared by the
+  Members page and the profile editor's live preview (change it once, both update).
+- **Website menu:** `lib/site-nav.ts` lists the public pages in order. The top menu, the phone menu
+  and the footer are all built from it.
+- **Search and filters:** the Members and Placements pages share `components/public/Directory.tsx`.
+  The filter and the search are kept in the address (`/members?team=technology`,
+  `/placements?class=2027&q=ubs`), so any view can be linked to. The old team addresses, such as
+  `/members/technology`, open the new page with that team picked. `lib/search.ts` does the matching
+  and `lib/members.ts` decides who gets the leadership card. Other names people search for, such as
+  BofA, go under `also` in `lib/companies.ts`.
 - **Company logos** are saved in `public/logos`, one per stock FIG has owned, and `lib/logos.ts`
   decides which one a holding gets. A new stock gets its logo from `/api/logo/TICKER` (the icon of
   the company's own website), so nothing has to be added after a buy. Funds, government bonds and
@@ -340,6 +359,6 @@ Gmail should be owned by a shared FIG account or passed to the incoming co-presi
   through `next/image`, so a 10 MB photo isn't sent to every visitor.
 - **Add a role:** add it to the role check constraints and helper functions in `schema.sql`, to
   `Role` in `lib/types.ts`, and to `ROLES`/`getAccess` in `lib/roles.ts`.
-- **Add an editable website field:** add it to `lib/cms.ts` and read it on the page with
-  `getPageContent`.
+- **Add an editable website field:** add it to `lib/cms.ts` with its default text and read it on
+  the page with `getPageText`.
 - Old static HTML (`Website Pages/`, root `styles.css`) isn't served; Next.js serves `app/`.

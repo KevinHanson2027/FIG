@@ -1,12 +1,10 @@
 import Header from '@/components/Header'
 import Footer from '@/components/Footer'
-import { getSectors } from '@/lib/data'
 
-export default async function PublicLayout({ children }: { children: React.ReactNode }) {
-  const sectors = await getSectors()
+export default function PublicLayout({ children }: { children: React.ReactNode }) {
   return (
     <>
-      <Header sectors={sectors.map(s => ({ name: s.name, slug: s.slug }))} />
+      <Header />
       {children}
       <Footer />
     </>

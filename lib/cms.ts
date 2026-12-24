@@ -95,7 +95,7 @@ export const PAGES: PageConfig[] = [
     ],
   },
   {
-    slug: 'about', name: 'About', previewPath: '/about',
+    slug: 'about', name: 'About Us', previewPath: '/about',
     sections: [
       {
         title: 'Hero Banner', fields: [
@@ -111,6 +111,7 @@ export const PAGES: PageConfig[] = [
           { key: 'about_p2',    label: 'Paragraph 2', type: 'textarea', default: "FIG's core mandate is to educate all students at Fairfield on the skills needed to become a proficient investor. We achieve this by providing a unique, hands-on opportunity to research and pitch investments, effectively bridging the gap between classroom theory and real-world application." },
           { key: 'about_p3',    label: 'Paragraph 3', type: 'textarea', default: 'Our analysts and members regularly spend time discussing the linkages in the economy, the impact of major market players, central bank policy, and other current events that actively affect financial markets.' },
           { key: 'about_image', label: 'Photo',        type: 'image',    default: '/Website Assets/Group Photos/Smiling Group Photo %231.JPG' },
+          { key: 'history_btn', label: 'Button',       type: 'text',     default: 'Our History, Mission & Values', hint: 'Opens the History, Mission & Values page.' },
         ],
       },
       // The first card is about the Performance Group, so it's put away with it. Its text stays saved.
@@ -140,6 +141,61 @@ export const PAGES: PageConfig[] = [
           { key: 'placements_title', label: 'Heading',     type: 'text',     default: 'Our Placements' },
           { key: 'placements_text',  label: 'Description', type: 'textarea', default: PLACEMENTS_TEXT, hint: 'The full list is on the Placements page.' },
           { key: 'placements_btn',   label: 'Button',      type: 'text',     default: 'See Our Placements' },
+        ],
+      },
+    ],
+  },
+  {
+    slug: 'members', name: 'Members', previewPath: '/members',
+    sections: [
+      {
+        title: 'Hero Banner', fields: [
+          { key: 'hero_image',    label: 'Hero Image',    type: 'image', default: '/Website Assets/Group Photos/Smiling Group Photo %231.JPG' },
+          { key: 'hero_title',    label: 'Hero Title',    type: 'text',  default: 'Members' },
+          { key: 'hero_subtitle', label: 'Hero Subtitle', type: 'text',  default: 'Meet the students who run the Fairfield Investment Group.' },
+        ],
+      },
+    ],
+  },
+  {
+    // The wording comes from the FIG Constitution.
+    slug: 'history', name: 'History, Mission & Values', previewPath: '/about/history',
+    sections: [
+      {
+        title: 'Hero Banner', fields: [
+          { key: 'hero_image',    label: 'Hero Image',    type: 'image', default: '/Website Assets/Home/Dolan.jpeg' },
+          { key: 'hero_title',    label: 'Hero Title',    type: 'text',  default: 'History, Mission & Values' },
+          { key: 'hero_subtitle', label: 'Hero Subtitle', type: 'text',  default: 'Started by a student in 2005 and run by students ever since.' },
+        ],
+      },
+      {
+        title: 'History', fields: [
+          { key: 'history_title', label: 'Heading', type: 'text', default: 'Our History' },
+          {
+            key: 'history_text', label: 'Text', type: 'textarea', hint: 'Press Enter to start a new paragraph.',
+            default: `The Fairfield Investment Group began with a student's idea. In 2005, Ada Sim saw that other universities had investment groups led by students and set out to build one at Fairfield. She and fellow students traveled to the RISE competition in Dayton, Ohio, with Dr. Michael Tucker to see how other student funds were run.
+Ada and Dr. Walter Hlawitschka, then a Fairfield finance professor, asked the University's Board of Trustees to create a fund run entirely by students. When that wasn't possible with the University's endowment, they formed FIG with a small group of students, independent of the University and with its own money. In February 2006, four of our students competed at the University of Toronto. On April 5, 2006, the fund received its first capital.
+FIG is still independent today, and students research, debate and decide every investment. We are grateful to the faculty and the Dolan School of Business, whose support helped us start. Our early members went on to roles and internships at firms including Merrill Lynch, UBS, Goldman Sachs and JPMorgan.`,
+          },
+          { key: 'history_image', label: 'Photo', type: 'image', default: '/Website Assets/About/IEX Trip (2).jpeg' },
+        ],
+      },
+      {
+        title: 'Mission', fields: [
+          { key: 'mission_title',     label: 'Heading',   type: 'text',     default: 'Our Mission' },
+          { key: 'mission_statement', label: 'Mission',   type: 'textarea', default: 'The Fairfield Investment Group prepares students for successful careers by connecting them with professionals and exposing them to a wide range of career fields through networking and hands-on learning.' },
+          { key: 'mission_text',      label: 'Paragraph', type: 'textarea', default: 'Our goal is to teach members how to ask thoughtful, effective questions, a skill that opens doors in interviews, internships and beyond. Our community brings together like-minded, driven students who share the same ambition and push each other to grow. Together, we build knowledge, confidence and relationships that turn goals into opportunities.' },
+        ],
+      },
+      {
+        title: 'Values', fields: [
+          { key: 'values_title', label: 'Heading',         type: 'text',     default: 'Our Values' },
+          { key: 'value1_title', label: 'Value 1',         type: 'text',     default: 'Ask more' },
+          { key: 'value1_text',  label: 'Value 1 — Text',  type: 'textarea', default: 'Curiosity is the foundation of FIG, so members should never fake understanding. We create an environment where everyone feels comfortable asking questions in meetings, interviews and networking events, because people who ask good questions learn faster and stand out.' },
+          { key: 'value2_title', label: 'Value 2',         type: 'text',     default: 'Connect more' },
+          { key: 'value2_text',  label: 'Value 2 — Text',  type: 'textarea', default: 'Every conversation is a chance to learn about a field, meet a professional or build a relationship. We expect all members to show up prepared, follow up and treat networking as an opportunity to connect in a new capacity.' },
+          { key: 'value3_title', label: 'Value 3',         type: 'text',     default: 'Rise together' },
+          { key: 'value3_text',  label: 'Value 3 — Text',  type: 'textarea', default: "Ambition is contagious in the right room. Members share opportunities, help each other prepare and celebrate each other's wins, because the group gets stronger when everyone in it does. We want all our fellow members to succeed, and we expect respect to go both ways." },
         ],
       },
     ],
@@ -203,6 +259,57 @@ export const PAGES: PageConfig[] = [
     ],
   },
   {
+    slug: 'get-involved', name: 'Get Involved', previewPath: '/get-involved',
+    sections: [
+      {
+        title: 'Hero Banner', fields: [
+          { key: 'hero_image',    label: 'Hero Image',    type: 'image', default: '/Website Assets/Get Involved/Get Involved Background Header.png' },
+          { key: 'hero_title',    label: 'Hero Title',    type: 'text',  default: 'Get Involved' },
+          { key: 'hero_subtitle', label: 'Hero Subtitle', type: 'text',  default: 'Join Fairfield Investment Group and start building your career in finance today.' },
+        ],
+      },
+      {
+        title: 'Recruitment Timeline', fields: [
+          { key: 'recruit_title', label: 'Heading',     type: 'text',     default: "Recruitment Timeline (Spring Semester 26')" },
+          { key: 'recruit_text',  label: 'Description', type: 'textarea', default: 'Applications open DATE TBD. Resume screenings and interviews will take place in early December. Final decisions are sent out over winter break, before our first spring meeting.' },
+          { key: 'recruit_image', label: 'Photo',       type: 'image',    default: '/Website Assets/Get Involved/Alumni Panel.jpeg' },
+        ],
+      },
+      {
+        title: 'Application Process', fields: [
+          { key: 'app_title', label: 'Heading',     type: 'text',     default: 'Application Process' },
+          { key: 'app_text',  label: 'Intro Text',  type: 'textarea', default: 'The Fairfield Investment Group application process is designed to identify driven, collaborative students who share a passion for investing and learning. The process includes:' },
+          {
+            key: 'app_steps', label: 'Steps (one per line)', type: 'textarea',
+            hint: 'Each line becomes a bullet point',
+            default: `Submit your application
+Resume screening
+In-person interview with a Portfolio Manager`,
+          },
+          { key: 'app_image', label: 'Photo', type: 'image', default: '/Website Assets/Event Photos/Guy Adami/DSC_0197.JPG' },
+        ],
+      },
+      {
+        title: 'What We Offer', fields: [
+          { key: 'offer_title', label: 'Heading', type: 'text', default: 'What We Offer' },
+          {
+            key: 'offer_items', label: 'Offer Items (one per line)', type: 'textarea',
+            hint: 'Each line becomes a bullet. Use "Bold Label: description" format.',
+            default: `Hands-On Experience: Manage a live portfolio worth over $250K+ contributing to real investment decisions that drive our fund's performance.
+Professional Development: Learn critical skills in financial modeling, analysis, and presentation under the guidance of experienced portfolio managers.
+Exclusive Career & Networking Opportunities: Access alumni mentorship, internship pipelines, and recruiting events with leading financial firms.`,
+          },
+          { key: 'offer_image', label: 'Photo', type: 'image', default: '/Website Assets/Get Involved/IEX Trip.jpeg' },
+        ],
+      },
+      {
+        title: 'Call to Action', fields: [
+          { key: 'cta_title',    label: 'CTA Heading',       type: 'text', default: 'Ready to Join?', hint: 'The Apply now button under it opens the application form set in Recruiting → Settings.' },
+        ],
+      },
+    ],
+  },
+  {
     slug: 'resources', name: 'Resources', previewPath: '/resources',
     sections: [
       {
@@ -256,57 +363,6 @@ Exploring Finance Career Paths | https://www.efinancialcareers.com/news/finance-
 Breaking Into Investment Banking | https://www.wallstreetoasis.com/resources/skills/investment-banking/how-to-break-into-investment-banking
 Finding Mentorship in Finance | https://hbr.org/2022/05/how-to-find-a-mentor`,
           },
-        ],
-      },
-    ],
-  },
-  {
-    slug: 'get-involved', name: 'Get Involved', previewPath: '/get-involved',
-    sections: [
-      {
-        title: 'Hero Banner', fields: [
-          { key: 'hero_image',    label: 'Hero Image',    type: 'image', default: '/Website Assets/Get Involved/Get Involved Background Header.png' },
-          { key: 'hero_title',    label: 'Hero Title',    type: 'text',  default: 'Get Involved' },
-          { key: 'hero_subtitle', label: 'Hero Subtitle', type: 'text',  default: 'Join Fairfield Investment Group and start building your career in finance today.' },
-        ],
-      },
-      {
-        title: 'Recruitment Timeline', fields: [
-          { key: 'recruit_title', label: 'Heading',     type: 'text',     default: "Recruitment Timeline (Spring Semester 26')" },
-          { key: 'recruit_text',  label: 'Description', type: 'textarea', default: 'Applications open DATE TBD. Resume screenings and interviews will take place in early December. Final decisions are sent out over winter break, before our first spring meeting.' },
-          { key: 'recruit_image', label: 'Photo',       type: 'image',    default: '/Website Assets/Get Involved/Alumni Panel.jpeg' },
-        ],
-      },
-      {
-        title: 'Application Process', fields: [
-          { key: 'app_title', label: 'Heading',     type: 'text',     default: 'Application Process' },
-          { key: 'app_text',  label: 'Intro Text',  type: 'textarea', default: 'The Fairfield Investment Group application process is designed to identify driven, collaborative students who share a passion for investing and learning. The process includes:' },
-          {
-            key: 'app_steps', label: 'Steps (one per line)', type: 'textarea',
-            hint: 'Each line becomes a bullet point',
-            default: `Submit your application
-Resume screening
-In-person interview with a Portfolio Manager`,
-          },
-          { key: 'app_image', label: 'Photo', type: 'image', default: '/Website Assets/Event Photos/Guy Adami/DSC_0197.JPG' },
-        ],
-      },
-      {
-        title: 'What We Offer', fields: [
-          { key: 'offer_title', label: 'Heading', type: 'text', default: 'What We Offer' },
-          {
-            key: 'offer_items', label: 'Offer Items (one per line)', type: 'textarea',
-            hint: 'Each line becomes a bullet. Use "Bold Label: description" format.',
-            default: `Hands-On Experience: Manage a live portfolio worth over $250K+ contributing to real investment decisions that drive our fund's performance.
-Professional Development: Learn critical skills in financial modeling, analysis, and presentation under the guidance of experienced portfolio managers.
-Exclusive Career & Networking Opportunities: Access alumni mentorship, internship pipelines, and recruiting events with leading financial firms.`,
-          },
-          { key: 'offer_image', label: 'Photo', type: 'image', default: '/Website Assets/Get Involved/IEX Trip.jpeg' },
-        ],
-      },
-      {
-        title: 'Call to Action', fields: [
-          { key: 'cta_title',    label: 'CTA Heading',       type: 'text', default: 'Ready to Join?', hint: 'The Apply now button under it opens the application form set in Recruiting → Settings.' },
         ],
       },
     ],

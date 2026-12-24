@@ -1,65 +1,36 @@
-import { createClient } from '@/lib/supabase/server'
-import Link from 'next/link'
-import { redirect } from 'next/navigation'
 import type { Metadata } from 'next'
+import Link from 'next/link'
+import { cache } from 'react'
 import { isTeamArchived } from '@/lib/archive'
-import { getSectors } from '@/lib/data'
+import type { PublicMember } from '@/lib/members'
+import { createClient } from '@/lib/supabase/server'
 import { MemberBio } from '@/components/public/MemberProfile'
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 
-export async function generateMetadata({
-  params,
-}: {
-  params: { sector: string; id: string }
-}): Promise<Metadata> {
-  if (!UUID.test(params.id)) return { title: 'Member Bio' }
+const getMember = cache(async (id: string) => {
+  if (!UUID.test(id)) return null
   const supabase = await createClient()
-  const { data } = await supabase
-    .from('members_directory')
-    .select('name, title')
-    .eq('id', params.id)
-    .eq('status', 'active')
-    .eq('is_public', true)
-    .maybeSingle()
-  return {
-    title: data?.name ?? 'Member Bio',
-    description: data?.title ?? undefined,
-  }
+  const { data } = await supabase.from('members_directory').select('id, name, title, email, linkedin_url, bio, headshot_url, sector')
+    .eq('id', id).eq('status', 'active').eq('is_public', true).maybeSingle()
+  const member = data as (PublicMember & { sector: string }) | null
+  return member && !isTeamArchived(member.sector) ? member : null
+})
+
+export async function generateMetadata({ params }: { params: { id: string } }): Promise<Metadata> {
+  const member = await getMember(params.id)
+  return { title: member?.name ?? 'Member Bio', description: member?.title ?? undefined }
 }
 
-export default async function MemberBioPage({
-  params,
-}: {
-  params: { sector: string; id: string }
-}) {
-  const slug       = params.sector
-  if (isTeamArchived(slug)) redirect('/members/executive-board')
-  const sectorName = (await getSectors()).find(s => s.slug === slug)?.name ?? 'Members'
-
-  const supabase = await createClient()
-  let { data: member, error } = UUID.test(params.id)
-    ? await supabase
-        .from('members_directory')
-        .select('*')
-        .eq('id', params.id)
-        .eq('status', 'active')
-        .eq('is_public', true)
-        .maybeSingle()
-    : { data: null, error: null }
-  if (error) {
-    // Database not upgraded yet (supabase/schema.sql): use the legacy flag.
-    ;({ data: member } = await supabase.from('members_directory').select('*').eq('id', params.id).eq('is_active', true).maybeSingle())
-  }
-
+export default async function MemberBioPage({ params }: { params: { id: string } }) {
+  const member = await getMember(params.id)
   if (!member) {
     return (
       <div style={{ textAlign: 'center', padding: '6rem 2rem' }}>
-        <h2 style={{ color: '#C8102E', marginBottom: '1rem' }}>Member not found</h2>
-        <Link href={`/members/${slug}`} className="btn">← Back to {sectorName}</Link>
+        <h1 style={{ color: '#C8102E', fontSize: '1.5rem', marginBottom: '1rem' }}>Member not found</h1>
+        <Link href="/members" className="btn">See all members</Link>
       </div>
     )
   }
-
-  return <MemberBio m={member} sectorName={sectorName} backHref={`/members/${slug}`} />
+  return <MemberBio m={member} />
 }

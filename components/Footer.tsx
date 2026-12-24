@@ -1,4 +1,11 @@
 import Link from 'next/link'
+import { SITE_NAV } from '@/lib/site-nav'
+
+// The menu again, one column per dropdown. Pages that aren't in a dropdown come first.
+const COLUMNS = [
+  { label: 'Pages', pages: SITE_NAV.flatMap(e => ('pages' in e ? [] : [e])) },
+  ...SITE_NAV.flatMap(e => ('pages' in e ? [e] : [])),
+]
 
 export default function Footer() {
   return (
@@ -7,27 +14,21 @@ export default function Footer() {
         <div className="footer-column">
           <div className="footer-logo">FIG</div>
         </div>
-        <div className="footer-column">
-          <h4>Pages</h4>
-          <Link href="/">Home</Link>
-          <Link href="/about">About</Link>
-          <Link href="/holdings">Holdings</Link>
-          <Link href="/placements">Placements</Link>
-          <Link href="/members/executive-board">Board</Link>
-        </div>
+        {COLUMNS.map(c => (
+          <div key={c.label} className="footer-column">
+            <h4>{c.label}</h4>
+            {c.pages.map(p => <Link key={p.href} href={p.href}>{p.label}</Link>)}
+          </div>
+        ))}
         <div className="footer-column">
           <h4>Connect</h4>
-          <Link href="/get-involved">Get Involved</Link>
-          <Link href="/resources">Resources</Link>
           <Link href="/login">Member Portal</Link>
-        </div>
-        <div className="footer-column">
-          <h4>Socials</h4>
           <div className="social">
             <a
               href="https://www.linkedin.com/company/fairfield-investment-group/posts/?feedView=all"
               target="_blank"
               rel="noopener noreferrer"
+              aria-label="FIG on LinkedIn"
             >
               in
             </a>

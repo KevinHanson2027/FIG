@@ -1,7 +1,7 @@
 'use client'
 import { useState } from 'react'
 import Image from 'next/image'
-import { FIG_PLACEHOLDER } from './MemberProfile'
+import { FIG_PLACEHOLDER } from '@/lib/members'
 
 const STORAGE = `${process.env.NEXT_PUBLIC_SUPABASE_URL}/storage/v1/object/public/`
 

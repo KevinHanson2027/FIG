@@ -325,6 +325,11 @@ a.portal-action:hover { border-color: var(--ui-line-strong); background: var(--u
   border: 1px solid var(--ui-line); border-radius: var(--ui-radius); overflow: hidden;
 }
 .pe-stage { background: var(--ui-bg); padding: 32px 24px; }
+/* Widths these have on the website */
+.pe-member { width: 218px; }
+.pe-leader { width: 456px; }
+.pe-page { width: 1000px; }
+@media (max-width: 600px) { .pe-member, .pe-leader { width: 350px; } }
 .pe-caption { margin-top: 8px; }
 .pe-photo { display: flex; gap: 16px; align-items: center; padding: 8px; margin: -8px; border: 1.5px dashed transparent; border-radius: var(--ui-radius); transition: border-color 0.15s, background 0.15s; }
 .pe-photo.is-over { border-color: var(--ui-red); background: var(--ui-red-soft); }
