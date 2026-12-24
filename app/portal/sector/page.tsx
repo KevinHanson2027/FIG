@@ -1,5 +1,4 @@
 import { Suspense } from 'react'
-import { cookies } from 'next/headers'
 import Link from 'next/link'
 import { ChevronRight, ClipboardCheck, ImagePlus, ListChecks, MessagesSquare, TriangleAlert } from 'lucide-react'
 import { requireMember } from '@/lib/auth'
@@ -9,6 +8,7 @@ import { loadPortfolio } from '@/lib/holdings'
 import { audienceOptions } from '@/lib/audience'
 import { isAudienceArchived } from '@/lib/archive'
 import { TASK_TEAMS } from '@/lib/tasks'
+import { REMEMBER_SECTOR, rememberedSector } from '@/lib/teams'
 import { dateTime, dueLabel, priceTime, todayET } from '@/lib/format'
 import type { Announcement, Task } from '@/lib/types'
 import { PageHeader } from '@/components/portal/ui'
@@ -23,13 +23,11 @@ import { Calendar, News, Stocks } from './_overview/sections'
 
 export const metadata = { title: 'Sector Workspace' }
 
-const REMEMBER = 'fig-sector'
-
 type Action = { href: string; icon: React.ReactNode; tone?: string; text: React.ReactNode }
 
 // One sector at a time: its stocks, their news and its calendar, plus whatever
 // needs the member. It opens on their own sector; anyone can look at another.
-// Assignments, attendance, resources and interviews are its tabs.
+// Assignments, attendance, resources and interviews are its tabs, and PMs have more in [tool].
 export default async function SectorWorkspace({ searchParams }: { searchParams: { sector?: string } }) {
   const { member, access } = await requireMember()
   const supabase = await createClient()
@@ -48,8 +46,7 @@ export default async function SectorWorkspace({ searchParams }: { searchParams: 
   const investment = sectors.filter(s => s.kind === 'investment')
   const names = investment.map(s => s.name)
   // Someone outside the investment sectors (a co-president, say) gets the last one they picked.
-  const remembered = decodeURIComponent(cookies().get(REMEMBER)?.value ?? '')
-  const shown = [searchParams.sector, member.sector, remembered].map(n => investment.find(s => s.name === n)).find(Boolean) ?? investment[0]
+  const shown = [searchParams.sector, member.sector, rememberedSector()].map(n => investment.find(s => s.name === n)).find(Boolean) ?? investment[0]
 
   const tasks = (tasksRes.data ?? []) as Task[]
   const interviews = (interviewsRes.data ?? []) as unknown as { id: string; scheduled_at: string | null; candidate: { name: string } | null }[]
@@ -59,7 +56,7 @@ export default async function SectorWorkspace({ searchParams }: { searchParams: 
 
   // Everything that needs this person, most urgent first.
   const actions: Action[] = []
-  if ((toReview.count ?? 0) > 0) actions.push({ href: '/portal/team?tab=tasks', icon: <ClipboardCheck size={16} />, tone: 'blue', text: <><strong>{toReview.count}</strong> submission{toReview.count === 1 ? '' : 's'} from your team to review</> })
+  if ((toReview.count ?? 0) > 0) actions.push({ href: '/portal/sector/assign', icon: <ClipboardCheck size={16} />, tone: 'blue', text: <><strong>{toReview.count}</strong> submission{toReview.count === 1 ? '' : 's'} from your team to review</> })
   for (const iv of interviews.slice(0, 2)) actions.push({ href: '/portal/interviews', icon: <MessagesSquare size={16} />, tone: 'blue', text: <>Interview <strong>{iv.candidate?.name ?? 'a candidate'}</strong> · {dateTime(iv.scheduled_at)}</> })
   for (const t of tasks.slice(0, 3)) {
     const overdue = Boolean(t.due_date && t.due_date < today)
@@ -79,11 +76,11 @@ export default async function SectorWorkspace({ searchParams }: { searchParams: 
         actions={
           <>
             <ReferButton sectors={names} />
-            {shown && <SelectNav param="sector" value={shown.name} label="Choose a sector" options={names.map(n => ({ value: n, label: n }))} remember={REMEMBER} />}
+            {shown && <SelectNav param="sector" value={shown.name} label="Choose a sector" options={names.map(n => ({ value: n, label: n }))} remember={REMEMBER_SECTOR} />}
           </>
         }
       />
-      <SectorTabs active="overview" memberId={member.id} />
+      <SectorTabs active="overview" memberId={member.id} access={access} />
       <OpenCheckIn member={member} inPpg={access.hasPpg} />
 
       {actions.length > 0 && (

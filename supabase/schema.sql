@@ -1,5 +1,5 @@
 -- =====================================================================
--- FIG App — Supabase Database Schema v9 (Member Portal)
+-- FIG App — Supabase Database Schema v10 (Member Portal)
 -- ---------------------------------------------------------------------
 -- HOW TO RUN: Supabase Dashboard → SQL Editor → New query → paste this
 -- whole file → Run.
@@ -202,9 +202,11 @@ language sql stable security definer set search_path = '' as $$
    where m.user_id = auth.uid() and m.status = 'active'
 $$;
 
+-- v10: roles that are put away give nothing (keep in step with lib/archive.ts),
+-- so the website, portfolio and recruiting belong to the co-presidents.
 create or replace function public.has_role(p_role text) returns boolean
 language sql stable security definer set search_path = '' as $$
-  select exists (
+  select p_role not in ('marketing', 'ppg_member', 'ppg_manager', 'donor_relations', 'recruiting') and exists (
     select 1 from public.member_roles r
       join public.members_directory m on m.id = r.member_id
      where m.user_id = auth.uid() and m.status = 'active' and r.role = p_role)

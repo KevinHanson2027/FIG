@@ -22,29 +22,30 @@ const I = 18 // icon size
 /** The pages grouped under Sector Workspace (its tabs, in SectionTabs.tsx). */
 const SECTOR_WORKSPACE = ['/portal/sector', '/portal/tasks', '/portal/attendance', '/portal/resources', '/portal/interviews']
 
-// Everyone: Dashboard, Portfolio, Sector Workspace, My Profile. Then a workspace
-// for each role the member holds, and the co-presidents' Control Panel last.
+// Everyone: Dashboard, Portfolio, Sector Workspace (with extra tabs for PMs), My
+// Profile. Then the co-presidents' own pages, and any archived team's that is back.
 function buildNav(access: Access, badges: ShellBadges): NavSection[] {
   const sections: NavSection[] = [{
     items: [
       { href: '/portal', label: 'Dashboard', icon: <LayoutDashboard size={I} />, exact: true },
       { href: '/portal/portfolio', label: 'Portfolio', icon: <ChartLine size={I} /> },
-      { href: '/portal/sector', label: 'Sector Workspace', icon: <Briefcase size={I} />, count: badges.tasks + badges.interviews, match: SECTOR_WORKSPACE },
+      { href: '/portal/sector', label: 'Sector Workspace', icon: <Briefcase size={I} />, count: badges.tasks + badges.interviews, match: access.isAdmin ? SECTOR_WORKSPACE : [...SECTOR_WORKSPACE, '/portal/team'] },
       { href: '/portal/profile', label: 'My Profile', icon: <UserRound size={I} /> },
     ],
   }]
 
   const work: NavItem[] = []
-  if (access.canManageTeams) {
-    work.push({ href: '/portal/team', label: access.isAdmin ? 'Sector Teams' : 'PM Workspace', icon: <Users size={I} /> })
-  }
   if (access.hasPpg) work.push({ href: '/portal/ppg', label: 'Performance Group', icon: <Activity size={I} /> })
-  if (access.canRecruit) work.push({ href: '/portal/recruiting', label: 'Recruiting', icon: <UserPlus size={I} /> })
-  if (access.canEditContent) work.push({ href: '/portal/content', label: 'Website', icon: <SquarePen size={I} /> })
+  if (access.canRecruit && !access.isAdmin) work.push({ href: '/portal/recruiting', label: 'Recruiting', icon: <UserPlus size={I} /> })
+  if (access.canEditContent && !access.isAdmin) work.push({ href: '/portal/content', label: 'Website', icon: <SquarePen size={I} /> })
   if (access.canManageDonations) work.push({ href: '/portal/donors', label: 'Donor Relations', icon: <HeartHandshake size={I} />, tag: 'Beta' })
   if (work.length) sections.push({ label: 'Workspaces', items: work })
   if (access.isAdmin) {
-    sections.push({ label: 'Co-Presidents', items: [{ href: '/portal/admin', label: 'Control Panel', icon: <ShieldCheck size={I} />, count: badges.approvals }] })
+    sections.push({ label: 'Co-Presidents', items: [
+      { href: '/portal/admin', label: 'Control Panel', icon: <ShieldCheck size={I} />, count: badges.approvals, match: ['/portal/admin', '/portal/content'] },
+      { href: '/portal/team', label: 'Roster', icon: <Users size={I} /> },
+      { href: '/portal/recruiting', label: 'Recruiting', icon: <UserPlus size={I} /> },
+    ] })
   }
   return sections
 }

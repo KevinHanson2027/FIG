@@ -20,7 +20,7 @@ async function loadCandidate(id: string) {
 /** Invite a candidate (e.g. a referral) to apply. */
 export async function sendApplicationInvite(candidateId: string): Promise<EmailResult> {
   const viewer = await assertMember()
-  if (!viewer.access.canRecruit) return { ok: false, error: 'Only recruiting can send applications.' }
+  if (!viewer.access.canRecruit) return { ok: false, error: 'Only co-presidents can send applications.' }
   const { supabase, candidate } = await loadCandidate(candidateId)
   if (!candidate) return { ok: false, error: 'Candidate not found.' }
 
@@ -52,7 +52,7 @@ export async function sendApplicationInvite(candidateId: string): Promise<EmailR
 /** Tell a candidate when and where their interview is. */
 export async function sendInterviewInvite(interviewId: string): Promise<EmailResult> {
   const viewer = await assertMember()
-  if (!viewer.access.canRecruit) return { ok: false, error: 'Only recruiting can send interview invites.' }
+  if (!viewer.access.canRecruit) return { ok: false, error: 'Only co-presidents can send interview invites.' }
   const supabase = await createClient()
   const { data: iv } = await supabase
     .from('interviews')

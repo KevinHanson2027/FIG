@@ -9,7 +9,7 @@ import MyTasks from './MyTasks'
 export const metadata = { title: 'Assignments' }
 
 export default async function TasksPage() {
-  const { member } = await requireMember()
+  const { member, access } = await requireMember()
   const supabase = await createClient()
   const { data } = await supabase
     .from('tasks')
@@ -23,7 +23,7 @@ export default async function TasksPage() {
   return (
     <>
       <PageHeader title="Sector Workspace" description="Your assignments. Attach a link to your work, then submit it for review." />
-      <SectorTabs active="tasks" memberId={member.id} />
+      <SectorTabs active="tasks" memberId={member.id} access={access} />
       <MyTasks tasks={tasks} />
     </>
   )

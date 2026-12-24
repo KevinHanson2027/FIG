@@ -4,6 +4,7 @@ import { createClient } from '@/lib/supabase/server'
 import { PAGES, PPG_PAGES } from '@/lib/cms'
 import type { Placement, PublicPlacement, Report } from '@/lib/types'
 import { NoAccess, PageHeader, Tabs } from '@/components/portal/ui'
+import { AdminTabs } from '../admin/AdminTabs'
 import PageEditor from './PageEditor'
 import PlacementsManager, { type RosterPerson } from './PlacementsManager'
 import ReportsManager from './ReportsManager'
@@ -57,7 +58,8 @@ export default async function ContentPage({ searchParams }: { searchParams: { ta
 
   return (
     <>
-      <PageHeader title="Website Content" description="Edit the text, links and images on the public website, keep the placements list current, and publish reports. Changes go live as soon as you save." />
+      <PageHeader title={access.isAdmin ? 'Control Panel' : 'Website Content'} description="Edit the text, links and images on the public website, keep the placements list current, and publish reports. Changes go live as soon as you save." />
+      {access.isAdmin && <AdminTabs active="website" />}
       <Tabs basePath="/portal/content" active={tab} tabs={tabs} />
       {body}
     </>

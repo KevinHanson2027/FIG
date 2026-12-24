@@ -191,9 +191,8 @@ A member can have several. Everyone is an **Analyst**.
 | Role | Gets |
 |---|---|
 | Analyst (everyone) | Dashboard (markets, news, the US economy, the calendar), Portfolio (overview, holdings, allocation compared with the Dow Jones U.S. Total Market Index, closed positions, heatmap), Sector Workspace (the sector's stocks, news and calendar, what needs you, assignments, attendance, resources, interviews), My Profile, referrals |
-| Portfolio Manager | PM Workspace: roster (attendance, abroad, leadership interest), assign tasks, take attendance, manage the sector's holdings, post to their sector. They can also add and edit stocks in the Sector Workspace |
-| Recruiting | Pipeline (referrals and candidates), interviews, the application form link |
-| Admin (Co-Presidents) | Everything, plus the Control Panel, the website editor, Update from Fidelity (holdings, cash, purchases and sales) and the calendar's extra dates |
+| Portfolio Manager | More tabs in Sector Workspace for their own sector: Assign work, Take attendance, Announcements and Roster (attendance, abroad, leadership interest). They can also add and edit the sector's stocks |
+| Admin (Co-Presidents) | Everything. Only they have the Control Panel (website editor, Fidelity uploads, members and roles, website feedback), Roster for every team, Recruiting and the calendar's extra dates |
 
 ### Archived for now
 
@@ -203,7 +202,9 @@ and the PPG card on the About page don't show on the website. Nothing was delete
 on the roster with their roles, files and records saved.
 
 To bring one back, delete its line from `ARCHIVED` at the top of `lib/archive.ts` and deploy.
-Everyone who had the role has it again right away.
+Then take its roles out of the list in `has_role()` in `supabase/schema.sql` and run that file.
+
+The **Recruiting** role is put away the same way, because Recruiting belongs to the co-presidents.
 
 | Area | What comes back |
 |---|---|
@@ -248,7 +249,7 @@ Everyone who had the role has it again right away.
   up when FIG buys or sells.
 - **Semesters:** nothing to do. The term is worked out from the date (Spring = January–July,
   Fall = August–December), and attendance rates reset with it.
-- **Meetings:** co-presidents create general meetings (Sector Teams → Attendance); PMs create
+- **Meetings:** co-presidents create general meetings (Sector Workspace → Take attendance); PMs create
   sector meetings. Open check-in and put the code on screen. Members enter it on their phone.
 - **Recruiting:** Recruiting → Settings holds the **application form link** (the Google Form
   behind the Apply button on Get Involved; leave it blank to use the built-in application).

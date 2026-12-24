@@ -15,7 +15,7 @@ export const metadata = { title: 'Recruiting' }
 
 export default async function RecruitingPage({ searchParams }: { searchParams: { tab?: string; cycle?: string } }) {
   const { access } = await requireMember()
-  if (!access.canRecruit) return <NoAccess what="Recruiting is for the recruiting team and co-presidents." />
+  if (!access.canRecruit) return <NoAccess what="Recruiting is for the co-presidents." />
   const tab = ['pipeline', 'interviews', 'settings'].includes(searchParams.tab ?? '') ? searchParams.tab! : 'pipeline'
   const supabase = await createClient()
   const [settings, sectors] = await Promise.all([getSettings(), getSectors()])

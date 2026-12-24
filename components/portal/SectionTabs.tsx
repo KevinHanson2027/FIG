@@ -1,10 +1,17 @@
 // Tab bars for nav items that group several pages: Sector Workspace and Portfolio.
 import { createClient } from '@/lib/supabase/server'
+import type { Access } from '@/lib/roles'
 import { TASK_TEAMS } from '@/lib/tasks'
 import { SubNav } from './ui'
 
 // Keep these pages in step with the Sector Workspace item's `match` in Shell.tsx.
-export async function SectorTabs({ active, memberId }: { active: 'overview' | 'tasks' | 'attendance' | 'resources' | 'interviews'; memberId: string }) {
+// PMs and co-presidents also get the tools that run a sector (app/portal/sector/[tool]).
+export async function SectorTabs({ active, memberId, access }: {
+  active: 'overview' | 'tasks' | 'attendance' | 'resources' | 'interviews' | 'assign' | 'take-attendance' | 'announcements' | 'roster'
+  memberId: string
+  access: Access
+}) {
+  const leads = access.canManageTeams
   const supabase = await createClient()
   const [tasks, interviews] = await Promise.all([
     supabase.from('tasks').select('id', { count: 'exact', head: true }).eq('assigned_to', memberId).in('team', TASK_TEAMS).in('status', ['todo', 'in_progress']),
@@ -14,12 +21,19 @@ export async function SectorTabs({ active, memberId }: { active: 'overview' | 't
   return (
     <SubNav label="Sector Workspace" items={[
       { href: '/portal/sector', label: 'Overview', active: active === 'overview' },
-      { href: '/portal/tasks', label: 'Assignments', active: active === 'tasks', count: tasks.count ?? 0 },
-      { href: '/portal/attendance', label: 'Attendance', active: active === 'attendance' },
+      { href: '/portal/tasks', label: leads ? 'My assignments' : 'Assignments', active: active === 'tasks', count: tasks.count ?? 0 },
+      { href: '/portal/attendance', label: leads ? 'My attendance' : 'Attendance', active: active === 'attendance' },
       { href: '/portal/resources', label: 'Resources', active: active === 'resources' },
       ...(ivs.length || active === 'interviews'
         ? [{ href: '/portal/interviews', label: 'Interviews', active: active === 'interviews', count: ivs.filter(i => i.status === 'scheduled').length }]
         : []),
+      ...(leads ? [
+        { href: '/portal/sector/assign', label: 'Assign work', active: active === 'assign' },
+        { href: '/portal/sector/take-attendance', label: 'Take attendance', active: active === 'take-attendance' },
+        { href: '/portal/sector/announcements', label: 'Announcements', active: active === 'announcements' },
+      ] : []),
+      // Co-presidents have every team's roster in the menu.
+      ...(leads && !access.isAdmin ? [{ href: '/portal/team', label: 'Roster', active: active === 'roster' }] : []),
     ]} />
   )
 }

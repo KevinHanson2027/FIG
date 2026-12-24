@@ -40,7 +40,7 @@ export default async function ResourcesPage() {
   return (
     <>
       <PageHeader title="Sector Workspace" description="Templates, models, guides and links shared with you. You only see what's meant for your sector and roles." />
-      <SectorTabs active="resources" memberId={member.id} />
+      <SectorTabs active="resources" memberId={member.id} access={access} />
       <ResourceLibrary
         resources={resources}
         uploadOptions={access.canUploadResources ? audienceOptions(access, sectors.map(s => s.name)) : []}

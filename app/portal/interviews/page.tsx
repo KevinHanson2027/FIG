@@ -8,7 +8,7 @@ import InterviewList from './InterviewList'
 export const metadata = { title: 'Interviews' }
 
 export default async function InterviewsPage() {
-  const { member } = await requireMember()
+  const { member, access } = await requireMember()
   const supabase = await createClient()
   const { data } = await supabase
     .from('interviews')
@@ -21,7 +21,7 @@ export default async function InterviewsPage() {
   return (
     <>
       <PageHeader title="Sector Workspace" description="Candidates you're interviewing. Fill in the scorecard right after each interview; recruiting sees it right away." />
-      <SectorTabs active="interviews" memberId={member.id} />
+      <SectorTabs active="interviews" memberId={member.id} access={access} />
       <InterviewList interviews={interviews} />
     </>
   )

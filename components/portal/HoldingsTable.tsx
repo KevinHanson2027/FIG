@@ -1,5 +1,5 @@
 'use client'
-// Portfolio → Holdings, and a sector's holdings in PM Workspace: search, filter by
+// Portfolio → Holdings: search, filter by
 // sector, sort by any column, pick the columns, and open a row for its details.
 import { Fragment, useMemo, useState } from 'react'
 import { ChevronDown, ChevronRight, Download, Pencil, Plus } from 'lucide-react'

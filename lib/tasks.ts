@@ -4,7 +4,7 @@ import type { TaskKind, TaskStatus, TaskTeam } from '@/lib/types'
 export const TASK_KINDS: Record<TaskKind, string> = {
   earnings_report: 'Earnings report',
   one_pager: 'One-pager',
-  stock_pitch: 'Stock pitch',
+  stock_pitch: 'Pitch deck',
   research: 'Research',
   presentation: 'Presentation',
   ppg_report: 'PPG report',

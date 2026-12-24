@@ -35,7 +35,7 @@ export default async function AttendancePage() {
   return (
     <>
       <PageHeader title="Sector Workspace" description={`Your attendance for ${settings.term.name}. Excused absences don't count against you.`} />
-      <SectorTabs active="attendance" memberId={member.id} />
+      <SectorTabs active="attendance" memberId={member.id} access={access} />
       {open.length > 0 && <CheckIn openMeetings={open} />}
 
       <div className="ui-grid ui-grid-4" style={{ marginBottom: 20 }}>

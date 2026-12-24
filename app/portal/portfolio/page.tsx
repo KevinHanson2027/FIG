@@ -6,13 +6,13 @@ import { requireMember } from '@/lib/auth'
 import { PORTFOLIO_EDITORS } from '@/lib/roles'
 import { createClient } from '@/lib/supabase/server'
 import { getSectors, getSettings } from '@/lib/data'
-import { loadClosedTrades, loadPortfolio, loadSnapshots, sameMoneyInSpy } from '@/lib/holdings'
+import { loadClosedTrades, loadPortfolio, loadSnapshots, sameMoneyInSpy, syncInfo } from '@/lib/holdings'
 import { withoutSale, type SoldHolding } from '@/lib/closed'
 import { loadSectorMixes } from '@/lib/benchmark'
 import { getHistory, getNews, getQuotes } from '@/lib/market'
-import { day, priceTime, stamp, todayET } from '@/lib/format'
+import { priceTime } from '@/lib/format'
 import { officialReturns, trackRecord, type TrackPoint } from '@/lib/track-record'
-import type { FidelitySync, FundReturns, Holding } from '@/lib/types'
+import type { FundReturns, Holding } from '@/lib/types'
 import { Card, Notice, PageHeader } from '@/components/portal/ui'
 import { AllocationCharts, IndexComparison } from '@/components/portal/Allocation'
 import { LiveHoldings } from '@/components/portal/HoldingsTable'
@@ -29,18 +29,6 @@ import { LivePrices } from '@/components/portal/LivePrices'
 import { LivePortfolio } from '@/components/portal/LivePortfolio'
 
 export const metadata = { title: 'Portfolio' }
-
-/** The last Fidelity import: the file's date, whether that's over a month old, and who uploaded it when. */
-function syncInfo(sync: FidelitySync | null) {
-  if (!sync) return null
-  const asOf = sync.as_of ?? sync.imported_at.slice(0, 10)
-  const age = (Date.parse(`${todayET()}T00:00:00Z`) - Date.parse(`${asOf}T00:00:00Z`)) / 86_400_000
-  return {
-    label: sync.label ?? day(asOf),
-    stale: age > 35,
-    uploaded: `${stamp(sync.imported_at)}${sync.imported_by ? ` by ${sync.imported_by}` : ''}`,
-  }
-}
 
 const TABS = ['overview', 'holdings', 'allocation', 'closed', 'heatmap'] as const
 type Tab = (typeof TABS)[number]

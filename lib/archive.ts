@@ -1,15 +1,17 @@
 // Areas that are put away for now. Nothing is deleted: the people, roles,
-// files, meetings, gifts and settings stay in the database, and the database's
-// own rules don't change. They just aren't shown or offered anywhere.
-// To bring an area back, delete its line in ARCHIVED and deploy.
+// files, meetings, gifts and settings stay in the database. They just aren't
+// shown or offered anywhere, and the database ignores the roles too.
+// To bring an area back, delete its line in ARCHIVED and deploy, and take its
+// roles out of the list in has_role() in supabase/schema.sql and run that.
 import type { Audience, Role } from '@/lib/types'
 
-export type Area = 'marketing' | 'ppg' | 'donors'
+export type Area = 'marketing' | 'ppg' | 'donors' | 'recruiting role'
 
 export const ARCHIVED: readonly Area[] = [
   'marketing', // the Marketing team, its members on the website and its role
   'ppg',       // the Portfolio Performance Group: its page, meetings, files and roles
   'donors',    // Donor Relations: its page, role and giving policy
+  'recruiting role', // only the role: Recruiting itself is the co-presidents'
 ]
 
 export const isArchived = (area: Area) => ARCHIVED.includes(area)
@@ -19,6 +21,7 @@ const ROLE_AREA: Partial<Record<Role, Area>> = {
   ppg_member: 'ppg',
   ppg_manager: 'ppg',
   donor_relations: 'donors',
+  recruiting: 'recruiting role',
 }
 
 /** Roles of an archived area give nothing and aren't listed. */
