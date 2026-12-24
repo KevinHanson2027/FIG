@@ -2,8 +2,8 @@
 //  • Positions (Accounts → Positions → Download): shares, cost basis, bond
 //    values and cash.
 //  • Activity history (Activity & Orders → History → Download), or any
-//    spreadsheet saved as CSV with Symbol and Date columns: when each holding
-//    was bought.
+//    spreadsheet saved as CSV with Symbol, Date, Shares and Cost columns: when
+//    each holding was bought, purchase by purchase.
 //  • Closed positions (Accounts → Positions → Closed positions → Download):
 //    what each sold stock cost and sold for. The file has one total per stock
 //    and no dates, so new sales are found by comparing totals.
@@ -12,6 +12,7 @@
 // leave this module; accounts are labelled like "Rollover IRA (…1151)".
 import { day } from '@/lib/format'
 import { symbolKey } from '@/lib/logos'
+import { addsUp, continuePurchases, openPurchases, purchasesOf, samePurchases, type Purchase, type PurchaseBook, type Trade } from '@/lib/purchases'
 import type { AssetType, ClosedTrade } from '@/lib/types'
 
 /* ---------------------------------------------------------------------
@@ -170,6 +171,8 @@ export type DatedSymbol = {
   net: number | null
   /** How the current holding period started (history only). */
   via: 'buy' | 'other' | 'list'
+  /** Everything the file says was bought, sold or split, oldest first. */
+  trades: Trade[]
 }
 
 export type DatesFile = {
@@ -377,12 +380,15 @@ function signedQuantity(action: string, quantity: number) {
 }
 
 const isBuy = (action: string) => /\bBOUGHT\b|\bBUY\b/i.test(action)
+/** Fidelity lists the extra shares from a split as a distribution. */
+const isSplit = (action: string) => /\bDISTRIBUTION\b|\bSPLIT\b/i.test(action) && !isBuy(action)
 
 function readDates(rows: string[][], headerIndex: number, symbolCol: number, dateCol: number, actionCol: number): DatesFile {
   const { find } = columns(rows[headerIndex])
-  const quantityCol = find('quantity')
   const history = actionCol >= 0
-  type Entry = { date: string; action: string; quantity: number; order: number }
+  const quantityCol = history ? find('quantity') : find('quantity', 'shares', 'qty')
+  const costCol = history ? find('amount') : find('cost', 'total cost', 'cost total', 'cost basis', 'cost basis total', 'amount')
+  type Entry = { date: string; action: string; quantity: number; cost: number | null; order: number }
   const bySymbol = new Map<string, Entry[]>()
   let lastSymbol = ''
   let from: string | null = null
@@ -400,14 +406,16 @@ function readDates(rows: string[][], headerIndex: number, symbolCol: number, dat
     if (!from || date < from) from = date
     if (!to || date > to) to = date
     const list = bySymbol.get(symbol) ?? []
-    list.push({ date, action, quantity: parseNumber(quantityCol >= 0 ? row[quantityCol] : '') ?? 0, order })
+    const cost = parseNumber(costCol >= 0 ? row[costCol] : '')
+    list.push({ date, action, quantity: parseNumber(quantityCol >= 0 ? row[quantityCol] : '') ?? 0, cost: cost === null ? null : Math.abs(cost), order })
     bySymbol.set(symbol, list)
   })
 
   const symbols: DatedSymbol[] = []
   for (const [symbol, entries] of bySymbol) {
     if (!history) {
-      symbols.push({ symbol, first: entries.map(e => e.date).sort()[0], net: null, via: 'list' })
+      entries.sort((a, b) => a.date.localeCompare(b.date))
+      symbols.push({ symbol, first: entries[0].date, net: null, via: 'list', trades: entries.map(e => ({ date: e.date, shares: e.quantity, cost: e.cost })) })
       continue
     }
     // Oldest first; Fidelity lists newest first, so same-day rows are reversed too.
@@ -415,14 +423,16 @@ function readDates(rows: string[][], headerIndex: number, symbolCol: number, dat
     let held = 0
     let start: string | null = null
     let via: DatedSymbol['via'] = 'other'
+    const trades: Trade[] = []
     for (const e of entries) {
       const q = signedQuantity(e.action, e.quantity)
       if (!q) continue
+      trades.push({ date: e.date, shares: q, cost: isBuy(e.action) || /REINVEST/i.test(e.action) ? e.cost : null, split: isSplit(e.action) })
       if (held <= 1e-6 && q > 0) { start = e.date; via = isBuy(e.action) ? 'buy' : 'other' }
       held = round(held + q, 6)
       if (held <= 1e-6) { held = 0; start = null }
     }
-    symbols.push({ symbol, first: start, net: held, via })
+    symbols.push({ symbol, first: start, net: held, via, trades })
   }
   return { kind: 'dates', source: history ? 'history' : 'list', range: { from, to }, symbols }
 }
@@ -477,7 +487,19 @@ export type PositionsPlan = {
   prices: Record<string, number>
 }
 
-export type PlanDate = { id: string; label: string; current: string | null; date: string; ok: boolean; note: string }
+export type PlanDate = {
+  id: string
+  label: string
+  /** First bought: what the portal says now, and what the file says. */
+  current: string | null
+  date: string
+  /** Each purchase FIG still holds, when they're all known and add up to the holding. */
+  buys: Purchase[] | null
+  /** How many of them the portal lists now. */
+  had: number
+  ok: boolean
+  note: string
+}
 
 export type DatesPlan = {
   kind: 'dates'
@@ -485,6 +507,8 @@ export type DatesPlan = {
   range: { from: string | null; to: string | null }
   items: PlanDate[]
   unchanged: number
+  /** Holdings in the file whose shares or cost it can't fully account for. */
+  incomplete: string[]
   unmatched: number
 }
 
@@ -572,8 +596,8 @@ export function fieldsFromFile(p: FidelityPosition, base: PositionFields | null)
     }
   }
   // The database keeps 4 decimal places. Rounding to 4 and then to cents for
-  // display can land a cent away from Fidelity's own average (168.114996 →
-  // 168.1150 → $168.12 instead of $168.11), so nudge it to match.
+  // display can land a cent away from Fidelity's own average (50.004996 →
+  // 50.0050 → $50.01 instead of $50.00), so nudge it to match.
   let costBasis = perUnit !== null ? round(perUnit, 4) : null
   if (costBasis !== null && p.avgCost !== null && shownCents(costBasis) !== p.avgCost) {
     const nudged = [round(costBasis - 0.0001, 4), round(costBasis + 0.0001, 4)].find(v => shownCents(v) === p.avgCost)
@@ -759,9 +783,21 @@ export function planClosed(file: ClosedFile, accountChoice: number | undefined, 
   }
 }
 
-export function planDates(file: DatesFile, current: CurrentHolding[]): DatesPlan {
+/** The holding's purchases after taking this file, if they're all known: from
+ *  the file alone, or by adding its newer trades to what the portal has. */
+function purchasesFrom(file: DatesFile, entry: DatedSymbol, h: CurrentHolding, book: PurchaseBook): Purchase[] | null {
+  if (!h.ticker) return null // each bond is a single purchase, and Fidelity's amount includes accrued interest
+  const known = purchasesOf(h, book)
+  const alone = openPurchases(entry.trades)
+  const complete = alone && addsUp(alone, h) ? alone : null
+  // A typed list is a correction, so it wins. History only fills in what isn't known.
+  return file.source === 'list' ? complete ?? known : known ?? complete ?? continuePurchases(book[h.id], entry.trades, h)
+}
+
+export function planDates(file: DatesFile, current: CurrentHolding[], book: PurchaseBook = {}): DatesPlan {
   const bySymbol = new Map(file.symbols.map(s => [s.symbol, s]))
   const items: PlanDate[] = []
+  const incomplete: string[] = []
   let unchanged = 0
   const matched = new Set<string>()
   for (const h of current) {
@@ -769,12 +805,21 @@ export function planDates(file: DatesFile, current: CurrentHolding[]): DatesPlan
     const entry = key ? bySymbol.get(key) ?? (h.ticker ? bySymbol.get(normalizeSymbol(h.ticker)) : undefined) : undefined
     if (!entry) continue
     matched.add(entry.symbol)
-    if (!entry.first) continue
-    if (entry.first === h.purchased_on) { unchanged++; continue }
+    const known = purchasesOf(h, book)
+    const buys = purchasesFrom(file, entry, h, book)
+    const date = buys?.[0].date ?? entry.first
+    if (!date) continue
+    if (date === h.purchased_on && (buys === null || samePurchases(buys, known))) {
+      if (buys === null && h.ticker && entry.trades.some(t => t.shares)) incomplete.push(label(h))
+      else unchanged++
+      continue
+    }
 
     let ok = true
     let note = ''
-    if (file.source === 'history') {
+    if (buys) note = 'Matches Fidelity’s shares and cost.'
+    else if (file.source === 'list') note = entry.trades.some(t => t.shares && t.cost !== null) ? 'The shares or cost don’t match Fidelity, so only the date is used.' : ''
+    else if (entry.first) {
       const shares = Number(h.shares ?? 0)
       const covered = entry.net !== null && shares > 0 && Math.abs(entry.net - shares) <= Math.max(0.001, shares * 0.005)
       if (entry.via !== 'buy') { ok = false; note = `Came into the account on ${day(entry.first)} without a purchase (e.g. a transfer).` }
@@ -782,7 +827,7 @@ export function planDates(file: DatesFile, current: CurrentHolding[]): DatesPlan
       else if (!covered) { ok = false; note = `This file accounts for ${entry.net ?? 0} of ${shares} shares, so the first buy was before it starts.` }
       else note = `Bought then; covers all ${shares} ${h.cusip ? 'face' : 'shares'}.`
     }
-    items.push({ id: h.id, label: label(h), current: h.purchased_on ?? null, date: entry.first, ok, note })
+    items.push({ id: h.id, label: label(h), current: h.purchased_on ?? null, date, buys, had: known?.length ?? 0, ok, note })
   }
   items.sort((a, b) => Number(b.ok) - Number(a.ok) || a.label.localeCompare(b.label))
   return {
@@ -791,6 +836,7 @@ export function planDates(file: DatesFile, current: CurrentHolding[]): DatesPlan
     range: file.range,
     items,
     unchanged,
+    incomplete: incomplete.sort(),
     unmatched: file.symbols.filter(s => !matched.has(s.symbol)).length,
   }
 }

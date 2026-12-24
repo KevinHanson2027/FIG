@@ -9,13 +9,13 @@ and, optionally, a **Gmail** account for sending emails.
   **Member Login** button (top right), a mobile menu, and an **Apply now** button on Get Involved
   that opens the application form set in Recruiting → Settings.
 - **Member portal** (`/portal`) — everyone gets their own login. Four sections for everyone
-  (Home, Portfolio, Sector Workspace, My Profile), plus a workspace for each role they hold and a
-  **Website feedback** button at the bottom of the sidebar.
+  (Dashboard, Portfolio, Sector Workspace, My Profile), plus a workspace for each role they hold and
+  a **Website feedback** button at the bottom of the sidebar.
 - **Control Panel** (co-presidents) — one page with tabs: Inbox (approvals), Members & roles,
   Website feedback, Settings (including graduation), Activity.
 
 Built to run itself year to year: the semester and recruiting cycle are worked out from the
-calendar, members keep their own profiles up to date, and new leaders request their roles.
+calendar, and members keep their own profiles up to date.
 
 ---
 
@@ -102,23 +102,30 @@ during breaks (Supabase pauses free projects after a week with no activity). It 
 Push to `main`; Vercel deploys automatically.
 
 ### 8. Load the holdings from Fidelity
-1. On Fidelity.com: **Accounts → Positions** → the download icon. You get a file like
-   `Portfolio_Positions_Nov-17-2026.csv`.
-2. In the portal: **Portfolio → Update from Fidelity** (top right) → choose that file.
+1. On Fidelity.com, download two files:
+   - **Accounts → Positions** → the download icon. This one has the shares, cost, bonds and cash, and
+     is named something like `Portfolio_Positions_Nov-17-2026.csv`.
+   - **Activity & Orders → History**, choose the longest date range, and download. This one has the day
+     and price of each purchase.
+2. In the portal: **Portfolio → Update from Fidelity** (top right) → choose the files, together or
+   one at a time.
 3. Review the preview: share counts and cost basis, new positions (pick their sector), holdings
-   no longer in the account (checked ones are marked as sold) and the cash balance. Click
-   **Apply update**.
+   no longer in the account (checked ones are marked as sold), the cash balance and the purchases.
+   Click **Apply update**.
 
 Every member can then see shares, average and total cost, value, weight, gain or loss, bond
 coupons and yields, and the cash balance. Co-presidents can import; PMs can still edit their
 own sector's holdings with the pencil.
 
-**Purchase dates.** Fidelity's positions file doesn't include them. Add them in one of two ways:
-- In Fidelity: **Activity & Orders → History**, choose the longest date range, and download. Then
-  use **Update from Fidelity** with that file. Each date is checked against the current share
-  count. Holdings bought before the file's first date stay unchecked.
-- Use a spreadsheet with **Symbol** and **Date** columns, saved as CSV, in the same box. Or use the
-  pencil on a holding. Pitch decks usually have the date.
+**Purchases.** Shares and total cost always come from Fidelity's positions file. The History file
+adds when FIG bought, how many shares and at what price, so a stock bought more than once lists
+every purchase and is compared with the S&P 500 from the same dates.
+- A holding's purchases are only listed when they add up to the shares and cost Fidelity reports.
+  Otherwise the portal shows the first purchase date and says what to upload.
+- For purchases older than Fidelity's History goes back, use a spreadsheet with **Symbol**,
+  **Date**, **Shares** and **Cost** columns, saved as CSV, in the same box.
+- With only a date to go on, a spreadsheet with **Symbol** and **Date** works, or the pencil on a
+  holding. Pitch decks usually have the date.
 
 **Closed positions.** This tab lists everything FIG has sold: when it was bought and sold, the cost
 basis, what it sold for and the gain. On Fidelity.com the same list is under **Accounts → Positions**
@@ -168,14 +175,14 @@ password like everyone else. Co-presidents see one card per person in
 **Control Panel → Inbox** and click **Approve** (adds the roles they asked for; **Analyst only**
 skips them) or **Approve all**.
 
-**What needs a co-president:** password resets, new members, role requests and sector moves, all
-in the Inbox.
-Everything else is self-serve. Members edit their own name, photo, bio and LinkedIn under
-**My Profile**, which shows a live preview of their member card and bio page and goes live when
+**What needs a co-president:** password resets, new members and the roles they ask for, all in the
+Inbox. Later changes to someone's sector, role or plans are made in **Members & roles**.
+Everything else is self-serve on one page, **My Profile**. Members edit their name, photo, graduation
+year, LinkedIn and bio beside a live preview of their member card and bio page, and it goes live when
 they click **Publish**. Photos should be professional headshots from a FIG photo session or taken
-by Fairfield; the upload box says so. Members also add their internship or job under **My Profile
-→ Internship or job**, and it appears on the Placements page under their class with their photo and
-LinkedIn. Every change is recorded in **Control Panel → Activity**.
+by Fairfield; the upload box says so. Below that they change their password and add their internship
+or job, which appears on the Placements page under their class with their photo and LinkedIn. Every
+change is recorded in **Control Panel → Activity**.
 
 ## Roles
 
@@ -183,10 +190,10 @@ A member can have several. Everyone is an **Analyst**.
 
 | Role | Gets |
 |---|---|
-| Analyst (everyone) | Home (portfolio and market snapshot, today's biggest movers, portfolio news, each filterable by sector), Portfolio (overview, holdings, allocation compared with the Dow Jones, closed positions, markets), Sector Workspace (what needs you, assignments, attendance, resources, interviews), My Profile, referrals |
-| Portfolio Manager | Sector Team: roster (attendance, abroad, leadership interest), assign tasks, take attendance, manage the sector's holdings, post to their sector |
+| Analyst (everyone) | Dashboard (markets, news, the US economy, the calendar), Portfolio (overview, holdings, allocation compared with the Dow Jones U.S. Total Market Index, closed positions, heatmap), Sector Workspace (the sector's stocks, news and calendar, what needs you, assignments, attendance, resources, interviews), My Profile, referrals |
+| Portfolio Manager | PM Workspace: roster (attendance, abroad, leadership interest), assign tasks, take attendance, manage the sector's holdings, post to their sector. They can also add and edit stocks in the Sector Workspace |
 | Recruiting | Pipeline (referrals and candidates), interviews, the application form link |
-| Admin (Co-Presidents) | Everything, plus the Control Panel, the website editor, Update from Fidelity (holdings, cash and sales) and the calendar's extra dates |
+| Admin (Co-Presidents) | Everything, plus the Control Panel, the website editor, Update from Fidelity (holdings, cash, purchases and sales) and the calendar's extra dates |
 
 ### Archived for now
 
@@ -209,27 +216,34 @@ Everyone who had the role has it again right away.
 - **Each semester:** set a new one-time password (Control Panel → Settings) and share it at
   your first meeting. Settings reminds you when it's from last semester. The old one stops
   working; members who already have a password aren't affected.
-- **Holdings:** after each trade, or at least monthly, download Fidelity's positions file and run
-  **Portfolio → Update from Fidelity**. Add the purchase date for anything new in the
-  preview. If FIG sold something, also add the sale on **Closed positions** (step 8). The top of the Portfolio page shows when
-  the last positions file was uploaded and by whom, and turns amber once the numbers are over a
-  month old. The website's Holdings page lists the same holdings with today's prices, and never
-  shows share counts, costs or returns.
-- **Portfolio tabs:** Overview (fund value, 1D / 1M / YTD, vs. the S&P 500, best and worst
-  holdings, markets and the economy), Holdings, Allocation, Closed positions, Heatmap, Calendar and
-  Markets. Closed positions changes when a sale is added. The rest updates on its own:
-  - 1D is live. 1M and YTD come from the daily values the daily job records (step 6), so 1M
-    appears a month after `CRON_SECRET` is set. For this year only, enter the fund's value on
-    Dec 31 in **Control Panel → Settings → Portfolio settings** so YTD shows now; from next year
-    it's automatic.
-  - **Allocation** shows the dollars and the weight in each sector, and how far each one is above or
-    below its weight in the Dow Jones. The Dow's weights come from its 30 companies' share prices,
-    and Yahoo Finance says which companies those are. A Dow company that FIG holds counts under the
-    sector it has in Holdings. The names and sectors of the rest are in `lib/dow.ts`.
+- **Holdings:** after each trade, or at least monthly, download Fidelity's positions and History
+  files and run **Portfolio → Update from Fidelity** (step 8). If FIG sold something, also add the
+  sale on **Closed positions**. The top of the Portfolio page shows the date of the numbers, when they
+  were uploaded and by whom, and turns amber once they're over a month old. The website's Holdings
+  page lists the same holdings with today's prices, and never shows share counts, costs or returns.
+- **Dashboard:** nothing to do. Prices update every 10 seconds while the market is open, and the news,
+  the economy numbers and the calendar fill in by themselves.
+  - **Markets** has the indexes, sectors, rates, commodities and world markets. Any stock or fund can
+    be searched, charted, compared and added to **My list**, which is saved with each member's login.
   - The **Calendar** fills in each holding's earnings (Yahoo Finance), FOMC decisions (the Fed), CPI,
     PPI, the jobs report and JOLTS (BLS), GDP and PCE (BEA), and market holidays. FIG events
-    created in Attendance (type *Event*) appear too. Co-presidents can add other dates and follow
-    extra tickers (e.g. NVDA) on the Calendar tab.
+    created in Attendance (type *Event*) appear too. Co-presidents can click **Edit** on it to add
+    other dates and follow more companies' earnings (e.g. NVDA).
+- **Portfolio tabs:** Overview (fund value, 1D / 1M / YTD, vs. the S&P 500, best and worst holdings,
+  the performance chart, today's movers and holdings news), Holdings, Allocation, Closed positions
+  and Heatmap. Closed positions changes when a sale is added. The rest updates on its own:
+  - 1D is live. The performance chart, 1M and YTD come from the values the daily job records
+    (step 6), so the chart starts after its first day and 1M appears a month later. For this year
+    only, enter the fund's value on Dec 31 in **Control Panel → Settings → Portfolio settings** so
+    YTD shows now; from next year it's automatic.
+  - **Allocation** first compares FIG with the Dow Jones U.S. Total Market Index the way Fidelity
+    does: stocks and funds only, by standard sector. The index's weights come from a fund that
+    follows it (SWTSX, on Yahoo Finance), so they can be a point away from Fidelity's. A new stock's
+    sector is looked up. The names and numbers behind it are in `lib/benchmark.ts`. The dollars and
+    the pie below cover the whole fund by FIG's own sectors.
+- **Sector Workspace:** opens on the member's own sector, and anyone can look at another with the
+  menu at the top right. Its stocks, news and calendar follow the holdings, so there's nothing to set
+  up when FIG buys or sells.
 - **Semesters:** nothing to do. The term is worked out from the date (Spring = January–July,
   Fall = August–December), and attendance rates reset with it.
 - **Meetings:** co-presidents create general meetings (Sector Teams → Attendance); PMs create
@@ -268,8 +282,7 @@ Everyone who had the role has it again right away.
   where **Copy open feedback** copies every open request as plain text for whoever makes the
   change. Mark each one **Done** once it's live.
 - **End of year (May):**
-  1. Incoming leaders request their roles under **My Profile → Team, plans & roles**. Approve
-     them in the **Inbox**, or assign roles directly in **Members & roles**.
+  1. Give the incoming leaders their roles in **Members & roles**.
   2. **Control Panel → Settings → Graduation & handoff** lists the seniors, already checked.
      Click **Graduate**. They become alumni: hidden from the site, roles removed, profile kept.
      Graduate the outgoing co-presidents last, after the new ones are admins.
@@ -322,7 +335,7 @@ Gmail should be owned by a shared FIG account or passed to the incoming co-presi
 - **Website → Placements, My Profile's internship box or Website feedback says the database needs
   its latest update** — run `supabase/schema.sql` (step 1). Until then the Placements page shows
   names and companies without photos.
-- **A dash instead of a number on the Overview or Calendar** — that source didn't answer (they're
+- **A dash instead of a number on the Dashboard or Overview** — that source didn't answer (they're
   free public feeds). It fills in again on its own, usually within a few hours.
 - **A holding is listed twice after an import** (e.g. a bond entered by hand) — in the preview,
   set **Portal holding** to **Same as …** for that row. If it's already saved, delete the
@@ -346,6 +359,14 @@ Gmail should be owned by a shared FIG account or passed to the incoming co-presi
   Members page and the profile editor's live preview (change it once, both update).
 - **Website menu:** `lib/site-nav.ts` lists the public pages in order. The top menu, the phone menu
   and the footer are all built from it.
+- **Live prices:** `components/portal/live-quotes.ts` asks `/api/quotes` for every price on the screen
+  in one request, and everything inside `<LivePortfolio>` is worked out again from the answer. The
+  markets on the Dashboard are listed in `lib/markets.ts`, and the economy numbers in `lib/economy.ts`.
+- **Other websites** (Yahoo Finance, the news feeds, the Fed, the statistics offices) are read through
+  `lib/outside.ts`. A request gives up after a few seconds, and a source that keeps us waiting is left
+  alone for half a minute, so pages open without it instead of waiting.
+- **Purchases** are saved with the cash balance in `settings.portfolio`, which only members can read.
+  `lib/purchases.ts` works out which purchases FIG still holds (the oldest shares are sold first).
 - **Search and filters:** the Members and Placements pages share `components/public/Directory.tsx`.
   The filter and the search are kept in the address (`/members?team=technology`,
   `/placements?class=2027&q=ubs`), so any view can be linked to. The old team addresses, such as

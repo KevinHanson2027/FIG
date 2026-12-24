@@ -1,4 +1,5 @@
 // Portfolio math shared by the portal pages and the daily snapshot job.
+import { purchasesOf, type Purchase, type PurchaseBook } from '@/lib/purchases'
 import type { Holding, Quote } from '@/lib/types'
 
 export type Position = Holding & {
@@ -20,7 +21,12 @@ export type Position = Holding & {
   boughtToday: boolean
   /** The stock's own move today, from yesterday's close (even if FIG bought it today). */
   marketDayPct: number | null
+  /** Every purchase FIG still holds, oldest first. Null when only the first date is known. */
+  buys: Purchase[] | null
 }
+
+/** What the same money would have returned in the S&P 500 (SPY), by holding id, with SPY at `price`. */
+export type SpyReturns = { returns: Record<string, number>; price: number; quotes: Record<string, Quote> }
 
 export type SectorSlice = { sector: string; value: number; weight: number; count: number; dayChangePct: number | null }
 
@@ -52,6 +58,8 @@ export type PortfolioOptions = {
   today?: string
   /** Last known price by ticker (from the Fidelity import), used when a live quote is missing. */
   fallbackPrices?: Record<string, number>
+  /** Each purchase behind the holdings, from Fidelity's activity history. */
+  purchases?: PurchaseBook
 }
 
 /** Everything needed to price the portfolio again in the browser as live
@@ -74,7 +82,7 @@ export function priceUnit(h: Pick<Holding, 'asset_type' | 'ticker'>) {
 const n = (v: number | string | null | undefined) => (v === null || v === undefined || v === '' ? null : Number(v))
 
 export function buildPortfolio(holdings: Holding[], quotes: Record<string, Quote>, cash = 0, options: PortfolioOptions = {}): Portfolio {
-  const { today, fallbackPrices = {} } = options
+  const { today, fallbackPrices = {}, purchases } = options
   let missingShares = 0
   let unpriced = 0
   let fallbackPriced = 0
@@ -99,13 +107,23 @@ export function buildPortfolio(holdings: Holding[], quotes: Record<string, Quote
     const price = ticker ? quoted : (manual !== null && shares ? manual / (shares * unit) : null)
     const cost = costBasis !== null && shares ? costBasis * shares * unit : null
     const gain = value !== null && cost !== null ? value - cost : null
-    const boughtToday = Boolean(today && ticker && h.purchased_on === today)
+    const buys = purchasesOf(h, purchases)
+    const boughtToday = Boolean(today && ticker && (buys?.[0].date ?? h.purchased_on) === today)
     let dayChange = ticker && q?.change !== null && q?.change !== undefined && shares ? q.change * shares : null
     let dayChangePct = q?.changePct ?? null
     // Bought today: FIG only made (or lost) the move since the purchase, not since yesterday's close.
     if (boughtToday && q && gain !== null && cost) {
       dayChange = gain
       dayChangePct = gain / cost
+    } else {
+      // More bought today: those shares only moved from what they cost.
+      const added = buys?.find(b => b.date === today)
+      if (added && q && q.price !== null && q.change !== null) {
+        const before = shares - added.shares
+        dayChange = q.change * before + (q.price * added.shares - added.cost)
+        const base = (q.price - q.change) * before + added.cost
+        dayChangePct = base > 0 ? dayChange / base : null
+      }
     }
     return {
       ...h,
@@ -122,6 +140,7 @@ export function buildPortfolio(holdings: Holding[], quotes: Record<string, Quote
       priceSource: ticker ? (q ? 'live' : quoted !== null ? 'fidelity' : null) : manual !== null ? 'fidelity' : null,
       boughtToday,
       marketDayPct: q?.changePct ?? null,
+      buys,
     }
   })
 

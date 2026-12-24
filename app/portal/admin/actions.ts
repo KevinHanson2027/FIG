@@ -133,7 +133,7 @@ export async function resetMemberPassword(memberId: string): Promise<ResetResult
   const admin = createAdminClient()
   const { data: m } = await admin.from('members_directory').select('id, name, email, user_id').eq('id', memberId).maybeSingle()
   if (!m) return { ok: false, error: 'That member is no longer on the roster.' }
-  if (m.id === viewer.member.id) return { ok: false, error: 'To change your own password, use My Profile → Password & sign-in.' }
+  if (m.id === viewer.member.id) return { ok: false, error: 'To change your own password, go to My Profile.' }
   const { data: adminRole } = await admin.from('member_roles').select('id').eq('member_id', memberId).eq('role', 'admin').limit(1).maybeSingle()
   const done = async (personal: string | null) => {
     if (m.email) await markResetHandled(m.email)

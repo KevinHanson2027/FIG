@@ -19,13 +19,19 @@ export default function PortfolioSettingsForm({ initial }: { initial: PortfolioS
 
   async function save(e: React.FormEvent) {
     e.preventDefault()
-    const value: PortfolioSettings = {
-      ...initial,
-      cash: Number(cash) || 0,
-      risk_free_rate: (Number(rf) || 0) / 100,
-      year_start: Number(start) > 0 ? { year, value: Number(start) } : null,
-    }
-    await run(async () => must(await createClient().from('settings').upsert({ key: 'portfolio', value }, { onConflict: 'key' })), { success: 'Portfolio settings saved' })
+    await run(async () => {
+      const settings = createClient().from('settings')
+      // Purchases, calendar dates and the last Fidelity upload are kept in the
+      // same place: start from what's there now, not from when the page opened.
+      const now = must(await settings.select('value').eq('key', 'portfolio').maybeSingle()).data?.value as PortfolioSettings | undefined
+      const value: PortfolioSettings = {
+        ...(now ?? initial),
+        cash: Number(cash) || 0,
+        risk_free_rate: (Number(rf) || 0) / 100,
+        year_start: Number(start) > 0 ? { year, value: Number(start) } : null,
+      }
+      must(await settings.upsert({ key: 'portfolio', value }, { onConflict: 'key' }))
+    }, { success: 'Portfolio settings saved' })
   }
 
   return (

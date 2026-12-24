@@ -1,8 +1,10 @@
 'use client'
+// How the member appears on the website, with a live preview beside the form.
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { ExternalLink, ImagePlus, RotateCcw, Send, Trash2, Upload } from 'lucide-react'
 import { createClient } from '@/lib/supabase/client'
 import { isTeamArchived } from '@/lib/archive'
+import { classYearOptions, todayET } from '@/lib/format'
 import { BIO_MAX, checkProfile, publishProfile, type ProfileDraft } from '@/lib/profile'
 import type { PublicMember } from '@/lib/members'
 import { LeaderCard, MemberBio, MemberCard } from '@/components/public/MemberProfile'
@@ -10,7 +12,7 @@ import { uploadImage } from '@/components/portal/ImageUpload'
 import { useMutation } from '@/components/portal/feedback'
 
 type Props = {
-  member: PublicMember & { is_public: boolean }
+  member: PublicMember & { is_public: boolean; class_year: number | null }
   sectorName: string
   /** Whether they get the leadership card on the Members page. */
   leader: boolean
@@ -20,7 +22,10 @@ type Props = {
 const inert = { inert: '' } as Record<string, string>
 
 export default function ProfileEditor({ member, sectorName, leader, publicUrl }: Props) {
-  const initial: ProfileDraft = { name: member.name, headshot_url: member.headshot_url ?? '', linkedin_url: member.linkedin_url ?? '', bio: member.bio ?? '' }
+  const initial: Required<ProfileDraft> = {
+    name: member.name, headshot_url: member.headshot_url ?? '', linkedin_url: member.linkedin_url ?? '', bio: member.bio ?? '',
+    class_year: member.class_year ? String(member.class_year) : '',
+  }
   const [saved, setSaved] = useState(initial)
   const [draft, setDraft] = useState(initial)
   const [view, setView] = useState<'card' | 'page'>('card')
@@ -28,6 +33,7 @@ export default function ProfileEditor({ member, sectorName, leader, publicUrl }:
   const { run, pending } = useMutation()
 
   const hidden = isTeamArchived(sectorName)
+  const years = [...new Set([...(member.class_year ? [member.class_year] : []), ...classYearOptions(todayET())])].sort()
   const dirty = (Object.keys(draft) as (keyof ProfileDraft)[]).some(k => draft[k] !== saved[k])
   const problem = checkProfile(draft)
   const set = <K extends keyof ProfileDraft>(k: K) => (v: string) => setDraft(d => ({ ...d, [k]: v }))
@@ -41,7 +47,7 @@ export default function ProfileEditor({ member, sectorName, leader, publicUrl }:
   }, [dirty])
 
   async function publish() {
-    const clean = { name: draft.name.trim(), headshot_url: draft.headshot_url, linkedin_url: draft.linkedin_url.trim(), bio: draft.bio.trim() }
+    const clean = { ...draft, name: draft.name.trim(), linkedin_url: draft.linkedin_url.trim(), bio: draft.bio.trim() }
     const ok = await run(async () => { await publishProfile(createClient(), member.id, clean); return true }, {
       success: member.is_public ? 'Published. Your profile is live on the website.' : 'Saved',
     })
@@ -74,10 +80,19 @@ export default function ProfileEditor({ member, sectorName, leader, publicUrl }:
             <span className="ui-hint">Title: <strong>{member.title ?? `${sectorName} Analyst`}</strong>, set by the co-presidents.</span>
           </div>
 
-          <div className="ui-field">
-            <label htmlFor="pe-li">LinkedIn</label>
-            <input id="pe-li" className="ui-input" type="url" inputMode="url" placeholder="https://www.linkedin.com/in/your-name"
-              value={draft.linkedin_url} onChange={e => set('linkedin_url')(e.target.value)} />
+          <div className="ui-form-grid">
+            <div className="ui-field">
+              <label htmlFor="pe-year">Graduation year</label>
+              <select id="pe-year" className="ui-select" value={draft.class_year} onChange={e => set('class_year')(e.target.value)}>
+                <option value="">Choose…</option>
+                {years.map(y => <option key={y} value={y}>{y}</option>)}
+              </select>
+            </div>
+            <div className="ui-field">
+              <label htmlFor="pe-li">LinkedIn</label>
+              <input id="pe-li" className="ui-input" type="url" inputMode="url" placeholder="https://www.linkedin.com/in/your-name"
+                value={draft.linkedin_url} onChange={e => set('linkedin_url')(e.target.value)} />
+            </div>
           </div>
 
           <div className="ui-field">
@@ -152,6 +167,7 @@ function Scaled({ className, children }: { className: string; children: React.Re
     const o = outer.current, i = inner.current
     if (!o || !i) return
     const measure = () => {
+      if (!i.offsetWidth) return // not on screen: the other tab is open on a phone
       const s = Math.min(1, o.clientWidth / i.offsetWidth)
       setScale(s)
       setHeight(i.offsetHeight * s)

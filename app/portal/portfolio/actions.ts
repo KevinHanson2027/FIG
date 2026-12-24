@@ -9,6 +9,7 @@ import { getSecurityInfo } from '@/lib/market'
 import { loadClosedTrades } from '@/lib/holdings'
 import { withoutSale, type SoldHolding } from '@/lib/closed'
 import { money, todayET } from '@/lib/format'
+import { purchasesOf, samePurchases, type PurchaseBook } from '@/lib/purchases'
 import {
   normalizeSymbol, planClosed, planDates, planPositions, readFidelityFile,
   type ClosedFile, type CurrentHolding, type DatesFile, type ImportChoices, type ImportPlan, type PositionFields, type PositionsFile,
@@ -92,7 +93,7 @@ async function closedPlan(file: ClosedFile, account: number | undefined, current
 export async function previewHoldingsImport(input: Input): Promise<PreviewResult> {
   try {
     const { supabase, file, current } = await prepare(input)
-    if (file.kind === 'dates') return { ok: true, plan: planDates(file, current) }
+    if (file.kind === 'dates') return { ok: true, plan: planDates(file, current, (await getSettings()).portfolio.purchases) }
     if (file.kind === 'closed') return { ok: true, plan: (await closedPlan(file, input.account, current, supabase)).plan }
     const { plan } = await positionsPlan(file, input.account, current)
     return { ok: true, plan }
@@ -122,17 +123,37 @@ export async function applyHoldingsImport(input: Input & { choices?: ImportChoic
     const rows: Row[] = []
 
     if (file.kind === 'dates') {
-      const plan = planDates(file as DatesFile, current)
+      const { portfolio } = await getSettings()
+      const saved = portfolio.purchases ?? {}
+      const plan = planDates(file as DatesFile, current, saved)
       const chosen = new Set(Array.isArray(choices.dates) ? choices.dates : plan.items.filter(i => i.ok).map(i => i.id))
+      // Purchases of anything FIG no longer holds are dropped here.
+      const purchases: PurchaseBook = Object.fromEntries(Object.entries(saved).filter(([id]) => byId.has(id)))
+      const through = file.source === 'history' && file.range.to && file.range.to < today ? file.range.to : today
+      let changed = 0
+      let listed = 0
       for (const item of plan.items) {
+        const h = byId.get(item.id)!
         const date = validDay(item.date, today)
-        if (chosen.has(item.id) && date) rows.push(rowFor(byId.get(item.id)!, { purchased_on: date }))
+        if (!chosen.has(item.id) || !date) continue
+        if (date !== item.current) rows.push(rowFor(h, { purchased_on: date }))
+        if (item.buys?.every(b => validDay(b.date, today)) && !samePurchases(item.buys, purchasesOf(h, saved))) {
+          purchases[item.id] = { through, buys: item.buys }
+          listed++
+        }
+        changed++
       }
-      if (rows.length === 0) return { ok: true, message: 'Nothing to change.' }
-      const { error } = await supabase.from('holdings').upsert(rows, { onConflict: 'id' })
-      if (error) return { ok: false, error: friendly(error.message) }
+      if (changed === 0) return { ok: true, message: 'Nothing to change.' }
+      if (rows.length) {
+        const { error } = await supabase.from('holdings').upsert(rows, { onConflict: 'id' })
+        if (error) return { ok: false, error: friendly(error.message) }
+      }
+      if (listed) {
+        const { error } = await supabase.from('settings').upsert({ key: 'portfolio', value: { ...portfolio, purchases } }, { onConflict: 'key' })
+        if (error) return { ok: false, error: `The dates were saved, but not each purchase: ${friendly(error.message)}` }
+      }
       revalidatePath('/portal', 'layout')
-      return { ok: true, message: `Added purchase dates to ${rows.length} holding${rows.length === 1 ? '' : 's'}.` }
+      return { ok: true, message: `Updated purchase dates for ${changed} holding${changed === 1 ? '' : 's'}.` }
     }
 
     if (file.kind === 'closed') {

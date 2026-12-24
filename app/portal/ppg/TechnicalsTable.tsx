@@ -1,13 +1,13 @@
 'use client'
-import { useMemo, useState } from 'react'
-import { ArrowDown, ArrowUp, Download } from 'lucide-react'
+import { Download } from 'lucide-react'
 import type { Technicals } from '@/lib/analytics'
 import { money, pct, todayET } from '@/lib/format'
 import type { AssetType } from '@/lib/types'
 import { StockLogo } from '@/components/portal/StockLogo'
+import { SortHead, sorted, useSort } from '@/components/portal/sort'
 
 type Row = Technicals & { weight: number | null; sector: string; name: string; asset_type: AssetType }
-type Key = keyof Row
+type Key = Exclude<keyof Row, 'name' | 'asset_type'>
 
 const COLS: { key: Key; label: string; title?: string }[] = [
   { key: 'weight', label: 'Weight' },
@@ -31,16 +31,12 @@ function Ret({ v }: { v: number | null }) {
 }
 
 export default function TechnicalsTable({ rows }: { rows: Row[] }) {
-  const [sort, setSort] = useState<{ key: Key; asc: boolean }>({ key: 'weight', asc: false })
-  const sorted = useMemo(() => [...rows].sort((a, b) => {
-    const av = a[sort.key] ?? -Infinity, bv = b[sort.key] ?? -Infinity
-    const cmp = typeof av === 'string' ? String(av).localeCompare(String(bv)) : Number(av) - Number(bv)
-    return sort.asc ? cmp : -cmp
-  }), [rows, sort])
+  const { sort, toggle } = useSort<Key>({ key: 'weight', asc: false })
+  const list = sorted(rows, sort, (r, key) => r[key])
 
   function exportCsv() {
     const head = ['Ticker', 'Sector', ...COLS.map(c => c.label)]
-    const lines = sorted.map(r => [r.ticker, r.sector, ...COLS.map(c => { const v = r[c.key]; return typeof v === 'number' ? v.toFixed(4) : v ?? '' })].join(','))
+    const lines = list.map(r => [r.ticker, r.sector, ...COLS.map(c => { const v = r[c.key]; return typeof v === 'number' ? v.toFixed(4) : v ?? '' })].join(','))
     const a = document.createElement('a')
     a.href = URL.createObjectURL(new Blob([[head.join(','), ...lines].join('\n')], { type: 'text/csv' }))
     a.download = `fig-technicals-${todayET()}.csv`
@@ -57,18 +53,13 @@ export default function TechnicalsTable({ rows }: { rows: Row[] }) {
         <table className="ui-table">
           <thead>
             <tr>
-              <th className="sortable" onClick={() => setSort(s => ({ key: 'ticker', asc: s.key === 'ticker' ? !s.asc : true }))}>Holding</th>
-              {COLS.map(c => (
-                <th key={c.key} className="sortable num" title={c.title} aria-sort={sort.key === c.key ? (sort.asc ? 'ascending' : 'descending') : 'none'}
-                  onClick={() => setSort(s => ({ key: c.key, asc: s.key === c.key ? !s.asc : false }))}>
-                  {c.label} {sort.key === c.key && (sort.asc ? <ArrowUp size={12} style={{ verticalAlign: -1 }} /> : <ArrowDown size={12} style={{ verticalAlign: -1 }} />)}
-                </th>
-              ))}
+              <SortHead id="ticker" label="Holding" sort={sort} onSort={toggle} />
+              {COLS.map(c => <SortHead key={c.key} id={c.key} label={c.label} title={c.title} numeric sort={sort} onSort={toggle} />)}
               <th title="50-day vs 200-day moving average">Trend</th>
             </tr>
           </thead>
           <tbody>
-            {sorted.map(r => (
+            {list.map(r => (
               <tr key={r.ticker}>
                 <td>
                   <div className="stock-cell">

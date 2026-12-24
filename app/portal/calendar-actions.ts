@@ -5,12 +5,12 @@ import { assertMember } from '@/lib/auth'
 import { PORTFOLIO_EDITORS } from '@/lib/roles'
 import { createClient } from '@/lib/supabase/server'
 import { getSettings } from '@/lib/data'
-import { todayET } from '@/lib/format'
+import { isDay, todayET } from '@/lib/format'
 import type { PortfolioSettings } from '@/lib/types'
 
-// Portfolio → Calendar edits: dates added by hand and extra tickers whose
-// earnings the club follows. Stored in the 'portfolio' setting, which
-// co-presidents and the PPG manager can change (Row Level Security).
+// Calendar edits (Dashboard and Sector Workspace): dates added by hand and extra
+// tickers whose earnings the club follows. Stored in the 'portfolio' setting,
+// which co-presidents and the PPG manager can change (Row Level Security).
 
 type Result = { ok: true } | { ok: false; error: string }
 
@@ -22,14 +22,12 @@ async function save(change: (p: PortfolioSettings) => PortfolioSettings): Promis
     const supabase = await createClient()
     const { error } = await supabase.from('settings').upsert({ key: 'portfolio', value: change(current) }, { onConflict: 'key' })
     if (error) return { ok: false, error: error.message }
-    revalidatePath('/portal/portfolio')
+    revalidatePath('/portal', 'layout')
     return { ok: true }
   } catch (e) {
     return { ok: false, error: (e as Error).message }
   }
 }
-
-const isDay = (d: string) => /^\d{4}-\d{2}-\d{2}$/.test(d) && !Number.isNaN(Date.parse(`${d}T00:00:00Z`))
 
 export async function addCalendarNote(input: { date: string; title: string }): Promise<Result> {
   const title = String(input?.title ?? '').replace(/\s+/g, ' ').trim().slice(0, 80)

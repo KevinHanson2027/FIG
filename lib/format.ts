@@ -28,10 +28,11 @@ export function num(n: number | null | undefined, digits = 2) {
   return n.toLocaleString('en-US', { maximumFractionDigits: digits, minimumFractionDigits: 0 })
 }
 
+/** The Eastern date of a moment, as "YYYY-MM-DD". */
+export const dayET = (at: number | Date) => new Intl.DateTimeFormat('en-CA', { timeZone: TZ }).format(at)
+
 /** "YYYY-MM-DD" for today in Eastern time. */
-export function todayET() {
-  return new Intl.DateTimeFormat('en-CA', { timeZone: TZ }).format(new Date())
-}
+export const todayET = () => dayET(new Date())
 
 /** The regular US stock market session, 9:30 AM–4:00 PM ET on weekdays.
  *  `refresh` runs a few minutes past each end so opening and closing prices
@@ -53,8 +54,7 @@ export function priceTime(ms: number | null | undefined, seconds = false) {
   if (!ms) return null
   const d = new Date(ms)
   const time = d.toLocaleTimeString('en-US', { timeZone: TZ, hour: 'numeric', minute: '2-digit', ...(seconds ? { second: '2-digit' } : {}) })
-  const sameDay = new Intl.DateTimeFormat('en-CA', { timeZone: TZ }).format(d) === todayET()
-  return sameDay ? `${time} ET` : `${d.toLocaleDateString('en-US', { timeZone: TZ, weekday: 'short' })} ${time} ET`
+  return dayET(d) === todayET() ? `${time} ET` : `${d.toLocaleDateString('en-US', { timeZone: TZ, weekday: 'short' })} ${time} ET`
 }
 
 function parseDay(isoDate: string) {
@@ -69,6 +69,9 @@ export function day(isoDate: string | null | undefined, withYear = true) {
     timeZone: 'UTC', month: 'short', day: 'numeric', ...(withYear ? { year: 'numeric' } : {}),
   })
 }
+
+/** Whether a string is a real "YYYY-MM-DD" date. */
+export const isDay = (s: string) => /^\d{4}-\d{2}-\d{2}$/.test(s) && !Number.isNaN(Date.parse(`${s}T00:00:00Z`))
 
 /** The time between two dates: "4y 8m", "7m" or "12d". */
 export function heldFor(from: string, to: string, sameDay = 'Same day') {
@@ -170,6 +173,13 @@ export function graduatedClass(isoDate: string) {
 export function classYearOptions(isoDate: string) {
   const first = graduatedClass(isoDate) + 1
   return Array.from({ length: 5 }, (_, i) => first + i)
+}
+
+/** This semester and the next four ("Spring 2027"). Spring is January to July, fall August to December. */
+export function upcomingTerms(isoDate: string) {
+  const [year, month] = isoDate.split('-').map(Number)
+  const first = year * 2 + (month >= 8 ? 1 : 0)
+  return Array.from({ length: 5 }, (_, i) => `${(first + i) % 2 ? 'Fall' : 'Spring'} ${Math.floor((first + i) / 2)}`)
 }
 
 /** "2026-27" style academic year for a date-only value (year starts in August). */

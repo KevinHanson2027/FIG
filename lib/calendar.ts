@@ -1,13 +1,14 @@
 import 'server-only'
-// Everything on Portfolio → Calendar, gathered automatically:
+// Everything on the Dashboard's and the Sector Workspace's calendar, gathered automatically:
 //  • earnings dates for every holding (and any extra tickers the club follows)
 //  • FOMC decisions, CPI, PPI, the jobs report, JOLTS, GDP and PCE releases
 //  • market holidays and early closes
 //  • club events (Attendance → events) and dates the PPG adds by hand
+import { cache } from 'react'
 import { createClient } from '@/lib/supabase/server'
 import { getEarningsDates, getEconomicReleases } from '@/lib/market'
-import { marketHolidays, parseBeaSchedule, parseBlsIcs, parseFomc } from '@/lib/schedules'
-import { todayET } from '@/lib/format'
+import { savedPage } from '@/lib/outside'
+import { marketHolidays, parseBeaDates, parseBlsIcs, parseFomc } from '@/lib/schedules'
 import type { CalendarNote } from '@/lib/types'
 
 export type CalendarKind = 'earnings' | 'fed' | 'data' | 'market' | 'club'
@@ -24,62 +25,71 @@ export type CalendarEvent = {
   noteId?: string
 }
 
-const UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124 Safari/537.36'
-
-async function page(url: string) {
-  try {
-    const res = await fetch(url, { headers: { 'User-Agent': UA, Accept: 'text/html,text/calendar,*/*', 'Accept-Language': 'en-US,en;q=0.9' }, next: { revalidate: 43200 } })
-    return res.ok ? await res.text() : ''
-  } catch {
-    return ''
-  }
-}
-
 /** Fed and economic-data release dates. Each source fails on its own; BLS
- *  blocks some cloud servers, so Yahoo's economic calendar fills any gaps. */
-export async function getMacroEvents(from: string, to: string): Promise<CalendarEvent[]> {
+ *  blocks some cloud servers, so Yahoo's economic calendar fills any gaps.
+ *  The Dashboard's economy table and calendar share one lookup. */
+export const getMacroEvents = cache(async (from: string, to: string): Promise<CalendarEvent[]> => {
   const [fed, bls, bea, yahoo] = await Promise.all([
-    page('https://www.federalreserve.gov/monetarypolicy/fomccalendars.htm'),
-    page('https://www.bls.gov/schedule/news_release/bls.ics'),
-    page('https://www.bea.gov/news/schedule'),
+    savedPage('https://www.federalreserve.gov/monetarypolicy/fomccalendars.htm'),
+    savedPage('https://www.bls.gov/schedule/news_release/bls.ics'),
+    savedPage('https://apps.bea.gov/API/signup/release_dates.json'),
     getEconomicReleases(from, to).catch(() => []),
   ])
   const events: CalendarEvent[] = []
-  for (const m of parseFomc(fed)) {
+  for (const m of parseFomc(fed ?? '')) {
     events.push({ date: m.date, kind: 'fed', title: 'FOMC rate decision', time: '2:00 PM',
       detail: m.projections ? 'Statement, new economic projections and press conference' : 'Statement and press conference' })
   }
-  for (const r of [...parseBlsIcs(bls), ...parseBeaSchedule(bea, todayET())]) {
+  for (const r of [...parseBlsIcs(bls ?? ''), ...parseBeaDates(bea ?? '')]) {
     events.push({ date: r.date, kind: 'data', title: r.name, time: r.time, detail: r.detail })
   }
-  const have = new Set(events.map(e => `${e.date}|${e.title}`))
+  const listed = new Map(events.map(e => [`${e.date}|${e.title}`, e]))
   for (const r of yahoo) {
     const key = `${r.date}|${r.name}`
-    if (have.has(key)) continue
-    have.add(key)
-    events.push({ date: r.date, kind: 'data', title: r.name, time: r.time, detail: r.period ? `For ${r.period}` : null })
+    const detail = r.period ? `For ${r.period}` : null
+    const same = listed.get(key)
+    if (same) { same.detail ??= detail; continue }
+    const event: CalendarEvent = { date: r.date, kind: 'data', title: r.name, time: r.time, detail }
+    listed.set(key, event)
+    events.push(event)
   }
   return events
+})
+
+/** The months the calendar covers: two back (what was just reported) and twelve ahead. */
+export function calendarWindow(today: string) {
+  const [y, m] = today.split('-').map(Number)
+  const edge = (months: number, day: number) => new Date(Date.UTC(y, m - 1 + months, day)).toISOString().slice(0, 10)
+  return { from: edge(-2, 1), to: edge(13, 0) }
 }
 
-export async function getCalendar({ from, to, tickers, notes }: { from: string; to: string; tickers: string[]; notes: CalendarNote[] }) {
+export async function getCalendar({ from, to, tickers, notes, sector }: {
+  from: string
+  to: string
+  tickers: string[]
+  notes: CalendarNote[]
+  /** Also list this sector's own meetings. */
+  sector?: string
+}) {
   const supabase = await createClient()
-  const years = [...new Set([from.slice(0, 4), to.slice(0, 4)].map(Number))]
+  const [first, last] = [from, to].map(d => Number(d.slice(0, 4)))
+  const years = Array.from({ length: last - first + 1 }, (_, i) => first + i)
   const [earnings, macro, { data: meetings }] = await Promise.all([
     getEarningsDates(tickers),
     getMacroEvents(from, to),
-    supabase.from('meetings').select('id, title, meeting_date').eq('kind', 'event').gte('meeting_date', from).lte('meeting_date', to),
+    supabase.from('meetings').select('id, title, meeting_date, kind, sector').in('kind', sector ? ['event', 'sector'] : ['event']).gte('meeting_date', from).lte('meeting_date', to),
   ])
   const events: CalendarEvent[] = [
     ...earnings.map(e => ({
       date: e.date, kind: 'earnings' as const, title: `${e.symbol} earnings`, ticker: e.symbol, estimate: e.estimate,
-      time: e.time, detail: e.estimate ? 'Estimated date' : e.time ? `Reports ${e.time}` : null,
+      detail: e.estimate ? 'Estimated date' : e.time ? `Reports ${e.time}` : null,
     })),
     ...macro,
     ...years.flatMap(y => marketHolidays(y)).map(h => ({
       date: h.date, kind: 'market' as const, title: h.early ? 'Market closes early' : `Market closed: ${h.name}`, time: h.early ? '1:00 PM' : null,
     })),
-    ...(meetings ?? []).map(m => ({ date: m.meeting_date as string, kind: 'club' as const, title: m.title as string, detail: 'FIG event' })),
+    ...(meetings ?? []).filter(m => m.kind === 'event' || m.sector === sector)
+      .map(m => ({ date: m.meeting_date as string, kind: 'club' as const, title: m.title as string, detail: m.kind === 'event' ? 'FIG event' : `${m.sector} meeting` })),
     ...notes.map(n => ({ date: n.date, kind: 'club' as const, title: n.title, noteId: n.id })),
   ]
   const order: Record<CalendarKind, number> = { market: 0, fed: 1, data: 2, club: 3, earnings: 4 }

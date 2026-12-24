@@ -9,7 +9,7 @@ import type { Holding } from '@/lib/types'
 // value for the performance chart and keeps the free Supabase project from
 // pausing during quiet weeks (breaks, summer).
 export const dynamic = 'force-dynamic'
-export const maxDuration = 30
+export const maxDuration = 60
 
 export async function GET(request: Request) {
   const secret = process.env.CRON_SECRET
@@ -35,7 +35,13 @@ export async function GET(request: Request) {
 
   const portfolioSetting = setting?.value as { cash?: number; fidelity?: { prices?: Record<string, number> } | null } | null
   const cash = Number(portfolioSetting?.cash ?? 0)
-  const quotes = await getQuotes([...(holdings ?? []).map(h => h.ticker as string | null), 'SPY'])
+  const symbols = ['SPY', ...(holdings ?? []).flatMap(h => (h.ticker ? [(h.ticker as string).trim().toUpperCase()] : []))]
+  let quotes = await getQuotes(symbols)
+  if (symbols.some(s => !quotes[s])) {
+    // This runs once a day, so give Yahoo a second chance (getQuotes leaves it alone for 30 seconds when it doesn't answer).
+    await new Promise(done => setTimeout(done, 31_000))
+    quotes = { ...quotes, ...await getQuotes(symbols) }
+  }
   if (!quotes.SPY) return NextResponse.json({ ok: false, error: 'Market data unavailable' }, { status: 502 })
 
   const p = buildPortfolio((holdings ?? []) as Holding[], quotes, cash, { today, fallbackPrices: portfolioSetting?.fidelity?.prices })

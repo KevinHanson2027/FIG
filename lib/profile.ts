@@ -1,10 +1,12 @@
-// Saving a member's own website profile from the browser. Name, photo, bio
-// and LinkedIn go live right away; a sector change waits for a co-president.
+// Saving a member's own website profile from the browser. Name, photo, bio,
+// LinkedIn and graduation year go live right away; a sector change (asked for
+// at first sign-in) waits for a co-president.
 import type { SupabaseClient } from '@supabase/supabase-js'
 
 export const BIO_MAX = 1500
 
-export type ProfileDraft = { name: string; headshot_url: string; linkedin_url: string; bio: string }
+/** `class_year` is '' when there's none, and left out where it isn't asked for. */
+export type ProfileDraft = { name: string; headshot_url: string; linkedin_url: string; bio: string; class_year?: string }
 
 /** Returns an error message, or null when the draft is fine to publish. */
 export function checkProfile(d: ProfileDraft): string | null {
@@ -25,6 +27,7 @@ export async function publishProfile(supabase: SupabaseClient, memberId: string,
     headshot_url: d.headshot_url || null,
     linkedin_url: d.linkedin_url.trim() || null,
     bio: d.bio.trim() || null,
+    ...(d.class_year !== undefined && { class_year: Number(d.class_year) || null }),
   }
   const { data, error } = await supabase.from('members_directory').update(patch).eq('id', memberId).select('name, bio').single()
   if (error) throw new Error(error.message)

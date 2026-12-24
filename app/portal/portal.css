@@ -258,10 +258,6 @@ a.portal-action:hover { border-color: var(--ui-line-strong); background: var(--u
 .portal-action .dot.amber { background: var(--ui-amber-soft); color: var(--ui-amber); }
 .portal-action .dot.green { background: var(--ui-green-soft); color: var(--ui-green); }
 .portal-action .dot.gray { background: var(--ui-hover); color: var(--ui-muted); }
-.portal-allclear { margin: -8px 0 24px; color: var(--ui-muted); font-size: var(--fs-body); }
-.portal-tile-link { display: block; text-decoration: none; color: inherit; border-radius: var(--ui-radius); }
-.portal-tile-link:hover .ui-stat { border-color: var(--ui-line-strong); background: var(--ui-bg); }
-.portal-tile-link:focus-visible { outline: 2px solid var(--ui-red); outline-offset: 2px; }
 .portal-action strong { color: var(--ui-ink); }
 .portal-action > svg:last-child { margin-left: auto; color: var(--ui-faint); flex-shrink: 0; }
 
@@ -304,7 +300,7 @@ a.portal-action:hover { border-color: var(--ui-line-strong); background: var(--u
 }
 
 /* Profile editor with live preview */
-.pe { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr); gap: 24px; align-items: start; }
+.pe { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 24px; align-items: start; }
 .pe-switch { display: none; }
 .pe-fields { padding: 24px; display: grid; gap: 24px; }
 .pe-bio { min-height: 240px; resize: vertical; line-height: 1.6; }
@@ -445,25 +441,30 @@ a.portal-action:hover { border-color: var(--ui-line-strong); background: var(--u
 .holding-toggle:hover { background: var(--ui-hover); color: var(--ui-ink); }
 .holding-toggle:focus-visible { outline: none; box-shadow: var(--ui-focus); }
 .ui-table tbody tr.holding-detail:hover td, .holding-detail td { background: var(--ui-bg); padding-top: 4px; padding-bottom: 24px; cursor: default; }
-.holding-detail-body { padding-left: 66px; } /* in line with the ticker */
+.holding-detail .holding-detail-body { padding-left: 66px; } /* in line with the ticker */
 .holding-facts { display: grid; grid-template-columns: repeat(auto-fill, minmax(168px, 1fr)); gap: 16px 24px; margin: 0; }
 .holding-facts dt { font-size: var(--fs-label); font-weight: 500; color: var(--ui-muted); }
 .holding-facts dd { margin: 4px 0 0; font-size: var(--fs-table); font-weight: 600; color: var(--ui-ink); font-variant-numeric: tabular-nums; }
 .holding-extra { display: flex; gap: 16px; align-items: flex-start; flex-wrap: wrap; margin-top: 16px; padding-top: 16px; border-top: 1px solid var(--ui-line); }
 .holding-extra p { flex: 1; min-width: 220px; font-size: var(--fs-table); line-height: 1.55; color: var(--ui-text); white-space: pre-wrap; margin: 0; }
+.holding-buys { max-width: 640px; margin-top: 24px; }
+.holding-buys h4 { margin-bottom: 4px; font-family: var(--font-supporting); font-size: var(--fs-label); font-weight: 500; color: var(--ui-muted); }
+.ui-card .holding-buys .ui-table :is(th, td) { padding: 8px 0 8px 16px; background: transparent; }
+.ui-card .holding-buys .ui-table :is(th, td):first-child { padding-left: 0; }
+.holding-buys .ui-table tr:last-child td { border-bottom: 0; }
 .range52 { position: relative; display: block; width: 100%; max-width: 160px; height: 4px; margin: 8px 0; border-radius: 2px; background: var(--ui-line-strong); }
 .range52 span { position: absolute; top: 50%; width: 10px; height: 10px; border-radius: 50%; background: var(--ui-ink); border: 2px solid #fff; box-shadow: 0 0 0 1px var(--ui-ink); transform: translate(-50%, -50%); }
 .holdings-grid tfoot td { background: var(--ui-bg); border-top: 1px solid var(--ui-line); border-bottom: 0; font-weight: 600; color: var(--ui-ink); }
 .holdings-grid tfoot tr + tr td { border-top: 1px solid var(--ui-line-strong); }
 .holdings-stale { color: var(--ui-amber) !important; }
 .last-upload { display: block; margin-top: 4px; }
+.ui-page-head p:has(> .last-upload) { max-width: 760px; }
+.table-tools { flex-wrap: nowrap; }
+.table-tools .ui-search { width: 240px; }
 
 /* ---------- Closed positions ---------- */
 .closed-filters { display: flex; flex-wrap: wrap; gap: 8px; padding: 24px 24px 0; }
 .closed-filters .ui-select { width: auto; }
-.closed-search { position: relative; flex: 1 1 160px; max-width: 280px; }
-.closed-search svg { position: absolute; left: 12px; top: 50%; transform: translateY(-50%); color: var(--ui-faint); }
-.closed-search .ui-input { padding-left: 34px; }
 .closed-totals { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 24px 48px; padding: 24px; }
 .snapshot-returns.closed-returns { grid-template-columns: repeat(3, auto); gap: 8px 48px; }
 .closed-label { display: flex; align-items: center; gap: 8px; }
@@ -531,7 +532,9 @@ a.portal-action:hover { border-color: var(--ui-line-strong); background: var(--u
   .ui-card > .ui-table-wrap .closed-grid .closed-sales :is(th, td).num { padding-left: 8px; padding-right: 0; }
   .snapshot-returns.closed-returns { gap: 8px 16px; }
   .snapshot-returns.closed-returns dd { font-size: var(--fs-body); }
-  .holding-detail-body { padding-left: 0; }
+  .holding-detail .holding-detail-body { padding-left: 0; }
+  :is(.table-tools, .holding-buys) .hide-sm { display: none; }
+  .table-tools { width: 100%; }
   .import-sale { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .import-sale > .ui-field:last-child { grid-column: 1 / -1; }
   .holding-facts { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px 16px; }
@@ -568,37 +571,37 @@ a.portal-action:hover { border-color: var(--ui-line-strong); background: var(--u
 .alloc-legend strong { margin-left: 8px; font-size: var(--fs-table); font-weight: 600; color: var(--ui-ink); font-variant-numeric: tabular-nums; }
 .alloc-key { flex: none; width: 10px; height: 10px; border-radius: 3px; }
 .alloc-tip dl { margin-top: 8px; }
-.alloc-dow tbody th { font-size: var(--fs-table); font-weight: 600; color: var(--ui-ink); }
-.alloc-dow tbody :is(th, td) { padding-top: 8px; padding-bottom: 8px; }
-/* One line down the middle for "same weight as the Dow", with the bars growing away from it. */
-.alloc-dow .alloc-diff { position: relative; width: 40%; min-width: 160px; padding-left: 0; padding-right: 0; }
-.alloc-dow thead .alloc-diff span { display: inline-block; width: 50%; }
-.alloc-dow thead .alloc-diff span + span { text-align: right; }
-.alloc-dow tbody .alloc-diff::before { content: ''; position: absolute; top: 0; bottom: 0; left: 50%; border-left: 1px solid var(--ui-line-strong); }
-.alloc-dow tbody .alloc-diff span { position: absolute; top: 50%; height: 16px; margin-top: -8px; }
-.alloc-diff .over { left: 50%; border-radius: 0 4px 4px 0; }
-.alloc-diff .under { right: 50%; border-radius: 4px 0 0 4px; }
-.alloc-foot { padding: 16px 24px 24px; border-top: 1px solid var(--ui-line); font-size: var(--fs-label); line-height: 1.5; color: var(--ui-muted); }
-.alloc-foot summary { margin-top: 8px; font-weight: 600; color: var(--ui-ink); cursor: pointer; }
-.alloc-foot dl { display: grid; gap: 8px; margin: 12px 0 0; }
-.alloc-foot dt { font-weight: 600; color: var(--ui-ink); }
-.alloc-foot dt span { font-weight: 400; color: var(--ui-muted); }
-.alloc-foot dd { margin: 2px 0 0; }
+/* FIG against the index: a column per sector with its numbers underneath, all lined up. */
+.alloc-cols { display: grid; grid-auto-flow: column; grid-template: 256px repeat(4, auto) / auto; grid-auto-columns: minmax(0, 1fr); row-gap: 4px; }
+.alloc .alloc-cols { margin-top: 16px; }
+.alloc-cols li { display: grid; grid-row: 1 / -1; grid-template-rows: subgrid; justify-items: center; text-align: center; font-variant-numeric: tabular-nums; }
+.alloc-cols .alloc-heads { grid-row: 3 / -1; justify-items: start; }
+.alloc-heads .ui-sort { font-size: var(--fs-label); font-weight: 600; color: var(--ui-muted); }
+.alloc-heads .ui-sort.on { color: var(--ui-ink); }
+.alloc-cols .alloc-name { padding: 4px 0; font-size: var(--fs-label); line-height: 1.3; hyphens: none; }
+.alloc-cols strong { font-size: var(--fs-table); font-weight: 600; color: var(--ui-ink); }
+.alloc-number { font-size: var(--fs-table); color: var(--ui-text); }
+.alloc-plot { position: relative; justify-self: stretch; border-bottom: 1px solid var(--ui-line-strong); }
+.alloc-plot span { position: absolute; left: 50%; }
+.alloc-plot span:first-child { bottom: 0; width: 40px; height: calc(100% * var(--fig)); margin-left: -20px; border-radius: 4px 4px 0 0; }
+.alloc-plot span:last-child { bottom: calc(100% * var(--index) - 3px); width: 52px; height: 3px; margin-left: -26px; box-shadow: 0 0 0 2px #fff; }
 /* Small laptops: the pie shrinks beside its list, so its numbers grow to stay readable. Below that, one card per row. */
 @media (max-width: 1340px) { .alloc-pie text { font-size: 16px; } }
+@media (min-width: 1241px) and (max-width: 1420px) { .alloc-cols .alloc-name { hyphens: manual; } }
 @media (max-width: 1240px) {
   .alloc-cards { grid-template-columns: minmax(0, 1fr); }
+  .alloc-cols { grid-auto-flow: row; grid-template: none / minmax(0, 1fr) repeat(3, auto); column-gap: 16px; }
+  .alloc-cols :is(li, .alloc-heads) { grid-row: auto; grid-column: 1 / -1; grid-template: auto auto / subgrid; align-items: center; justify-items: end; padding: 4px 0 8px; }
+  .alloc-heads .ui-sort:first-child { grid-column: 2; }
+  .alloc-cols .alloc-name { justify-self: start; padding: 0; font-size: var(--fs-table); text-align: left; }
+  .alloc-plot { grid-area: 2 / 1 / auto / -1; height: 12px; margin: 4px 0 0; border: 0; border-left: 1px solid var(--ui-line-strong); }
+  .alloc-plot span:first-child { left: 0; width: calc(100% * var(--fig)); height: 100%; margin: 0; border-radius: 0 4px 4px 0; }
+  .alloc-plot span:last-child { bottom: -3px; left: calc(100% * var(--index) - 3px); width: 3px; height: 18px; margin: 0; }
   .alloc-pie text { font-size: 13px; }
 }
 @media (max-width: 640px) {
   .alloc-split { grid-template-columns: minmax(0, 1fr); }
   .alloc-pie { max-width: 240px; margin: 0 auto; }
-  .alloc-dow .hide-sm, .alloc-dow thead .alloc-diff span { display: none; }
-  .alloc-dow .alloc-diff { width: 100%; min-width: 72px; }
-  .alloc-dow :is(th, td):first-child { padding-right: 8px; }
-  .alloc-dow :is(th, td):last-child { padding-left: 8px; }
-  .alloc-dow tbody th { white-space: normal; }
-  .alloc-dow th .cell-sub { min-width: 112px; white-space: nowrap; } /* keeps most names on one line */
 }
 
 /* ---------- Overview snapshot ---------- */
@@ -630,24 +633,9 @@ a.portal-action:hover { border-color: var(--ui-line-strong); background: var(--u
   .snapshot-returns { grid-template-columns: repeat(2, auto); gap: 16px 24px; }
 }
 
-/* ---------- Home: portfolio and markets ---------- */
-.home-snap { margin-bottom: 24px; }
-.home-snap-fund { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 24px 48px; }
-.home-snap-returns { grid-template-columns: repeat(3, auto); gap: 8px 48px; }
-.home-markets {
-  list-style: none; margin: 24px 0 0; padding: 24px 0 0; border-top: 1px solid var(--ui-line);
-  display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px 24px;
-}
-.home-markets li { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
-.home-market-label { font-size: var(--fs-label); font-weight: 500; color: var(--ui-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.home-markets strong { font-size: var(--fs-title); font-weight: 600; color: var(--ui-ink); font-variant-numeric: tabular-nums; }
-.home-market-move { font-size: var(--fs-label); font-weight: 500; font-variant-numeric: tabular-nums; white-space: nowrap; }
-.home-filter { height: 32px; font-size: var(--fs-label); width: auto; max-width: 200px; }
+/* ---------- Biggest movers ---------- */
 .movers-name { max-width: 260px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 @media (max-width: 640px) {
-  .home-snap .hide-sm { display: none; }
-  .home-snap-returns { grid-template-columns: repeat(3, auto); gap: 16px 24px; }
-  .home-markets { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .movers .hide-sm { display: none; }
   .movers-name { max-width: calc(100vw - 270px); }
   .movers .stock-cell { gap: 8px; }
@@ -656,7 +644,14 @@ a.portal-action:hover { border-color: var(--ui-line-strong); background: var(--u
   .ui-card-body.tight .movers :is(th, td):first-child { padding-left: 16px; }
   .ui-card-body.tight .movers :is(th, td):is(:last-child, :nth-child(3)) { padding-right: 16px; }
 }
-.profile-placement { margin-top: 24px; }
+.profile-more { margin-top: 24px; align-items: start; }
+.profile-more .ui-card { scroll-margin-top: 80px; }
+.research { margin-top: 24px; }
+.research ul { display: grid; grid-template-columns: repeat(auto-fill, minmax(288px, 1fr)); gap: 8px; margin: 0; padding: 12px; list-style: none; }
+.research a { display: block; height: 100%; padding: 12px; border-radius: 6px; font-size: var(--fs-label); line-height: 1.45; color: var(--ui-muted); text-decoration: none; }
+.research a:hover { background: var(--ui-bg); }
+.research a:focus-visible { outline: none; box-shadow: var(--ui-focus); }
+.research strong { display: block; font-size: var(--fs-body); font-weight: 600; color: var(--ui-ink); }
 .placements-admin-class {
   padding: 12px 24px; background: var(--ui-bg);
   border-top: 1px solid var(--ui-line); border-bottom: 1px solid var(--ui-line);
@@ -700,6 +695,104 @@ a.portal-action:hover { border-color: var(--ui-line-strong); background: var(--u
 @media (prefers-reduced-motion: reduce) {
   .live-dot, .live-refresh .spin, .tick-up, .tick-down { animation: none; }
 }
+
+/* ---------- Charts (components/portal/charts.tsx and PriceChart.tsx) ---------- */
+.chart-box { position: relative; }
+.chart-box svg { display: block; overflow: visible; }
+.chart-box text { font-size: 11px; fill: #6b7280; font-variant-numeric: tabular-nums; }
+.chart-box .chart-level { font-weight: 600; stroke: #fff; stroke-width: 4px; stroke-linejoin: round; paint-order: stroke; }
+.chart-plot { outline: none; cursor: crosshair; touch-action: pan-y; }
+.chart-plot:focus-visible { outline: 2px solid var(--ui-red); outline-offset: 2px; }
+.chart-legend { display: flex; flex-wrap: wrap; gap: 4px 16px; font-size: var(--fs-label); color: var(--ui-text); }
+.chart-legend span { display: inline-flex; align-items: center; gap: 8px; }
+.chart-legend i, .chart-tip-row i { flex: none; width: 12px; height: 3px; border-radius: 2px; }
+.chart-legend strong { font-weight: 600; color: var(--ui-ink); font-variant-numeric: tabular-nums; }
+.chart-tip {
+  position: absolute; top: 12px; z-index: 5; min-width: 128px; max-width: 280px; padding: 8px 12px; pointer-events: none;
+  background: #fff; border: 1px solid var(--ui-line); border-radius: var(--ui-radius); box-shadow: var(--ui-shadow-2);
+  font-size: var(--fs-label); line-height: 1.5; color: var(--ui-muted);
+}
+.chart-tip-row { display: flex; align-items: center; justify-content: space-between; gap: 16px; white-space: nowrap; }
+.chart-tip-row span { display: inline-flex; align-items: center; gap: 8px; }
+.chart-tip-row strong { font-weight: 600; color: var(--ui-ink); font-variant-numeric: tabular-nums; }
+.chart-tip-note { margin-top: 4px; color: var(--ui-ink); }
+.chart-table { border: 1px solid var(--ui-line); border-radius: var(--ui-radius); overflow-y: auto; }
+.chart-table th { position: sticky; top: 0; background: #fff; }
+.chart-table .ui-table :is(th, td) { padding: 8px 16px; }
+.chart-message { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 16px; border-radius: var(--ui-radius); background: var(--ui-bg); color: var(--ui-muted); }
+.chart-busy { opacity: 0.5; transition: opacity 0.2s 0.15s; } /* only noticeable when loading takes a moment */
+
+.chart-controls { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; margin-bottom: 8px; }
+.chart-controls > .ui-btn-ghost, .price-tools { margin-right: -12px; } /* their text lines up with the chart */
+.chart-controls > .ui-btn-ghost { margin-left: auto; }
+.chart-controls + .chart-legend { margin-bottom: 8px; }
+.price-head { display: flex; align-items: flex-start; gap: 12px; }
+.price-name { flex: 1; min-width: 0; }
+.price-name h3 { font-family: var(--font-supporting); font-size: var(--fs-title); font-weight: 600; line-height: 1.3; color: var(--ui-ink); }
+.price-name p { font-size: var(--fs-label); color: var(--ui-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.price-actions { display: flex; gap: 8px; margin: -4px -12px 0 0; }
+.price-now { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 12px; margin-top: 8px; font-size: var(--fs-body); color: var(--ui-muted); }
+.price-now strong { font-size: var(--fs-page); font-weight: 600; line-height: 1.2; color: var(--ui-ink); font-variant-numeric: tabular-nums; }
+.price-now b { font-weight: 600; font-variant-numeric: tabular-nums; }
+.price-chart .chart-controls { margin: 16px 0; }
+.price-chart .chart-legend { margin-bottom: 8px; }
+.price-chart :is(.chart-box, .chart-table, .chart-message, .chart-loading) { height: min(384px, 72vw); }
+.price-ranges button { padding: 0 9px; white-space: nowrap; }
+.price-tools { display: flex; align-items: center; gap: 8px; }
+
+/* ---------- A list beside the chart of what's picked in it ---------- */
+.explore { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); }
+.explore-list { min-width: 0; border-right: 1px solid var(--ui-line); }
+.explore-chart { min-width: 0; padding: 24px; position: sticky; top: 0; align-self: start; } /* in view beside a long list */
+.explore-table :is(th, td) { padding: 8px; line-height: 1.4; }
+.explore-table :is(th, td):first-child { padding-left: 24px; }
+.explore-table :is(th, td):last-child { padding-right: 24px; }
+.explore-table tbody tr.on td { background: var(--ui-hover); }
+.explore-table tbody tr.on td:first-child { box-shadow: inset 3px 0 0 var(--ui-ink); }
+.explore-pick { padding: 0; border: 0; border-radius: 4px; background: none; color: var(--ui-ink); font: inherit; font-weight: 600; text-align: left; cursor: pointer; }
+.explore-pick:focus-visible { outline: none; box-shadow: var(--ui-focus); }
+.star.on { color: var(--ui-ink); }
+.star.on svg { fill: currentColor; }
+/* What FIG owns of the stock on the chart. */
+.explore-chart .holding-detail-body { margin-top: 24px; padding-top: 24px; border-top: 1px solid var(--ui-line); }
+.explore-chart .price-head + .holding-detail-body { border-top: 0; padding-top: 0; }
+/* The numbers under a card's title. */
+.fact-row { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 16px 32px; margin: 0; padding: 16px 24px; }
+.fact-row + * { border-top: 1px solid var(--ui-line); }
+.fact-row dt { font-size: var(--fs-label); font-weight: 500; color: var(--ui-muted); }
+.fact-row dd { margin: 4px 0 0; font-size: var(--fs-title); font-weight: 600; color: var(--ui-ink); font-variant-numeric: tabular-nums; }
+/* Stacked: the list, then what's picked. Keep in step with components/portal/explore.ts. */
+@media (max-width: 1200px) {
+  .explore { grid-template-columns: minmax(0, 1fr); }
+  .explore-list { border-right: 0; border-bottom: 1px solid var(--ui-line); }
+  .explore-chart { position: static; scroll-margin-top: 56px; }
+}
+@media (max-width: 640px) {
+  .explore-table .hide-sm { display: none; }
+  .fact-row { grid-auto-flow: row; grid-template-columns: repeat(2, minmax(0, 1fr)); padding: 16px; }
+  .price-ranges { display: grid; grid-template-columns: repeat(4, 1fr); width: 100%; }
+  .price-ranges button { padding: 0; }
+  .price-tools { flex: 1; justify-content: space-between; }
+}
+
+/* ---------- Dashboard ---------- */
+.fund-link strong { font-variant-numeric: tabular-nums; }
+.fund-link > span:first-child, .fund-link > svg { color: var(--ui-muted); }
+.economy-chart { padding: 16px 24px 24px; border-top: 1px solid var(--ui-line); }
+.economy-chart h3 { font-family: var(--font-supporting); font-size: var(--fs-body); font-weight: 600; color: var(--ui-ink); }
+.economy-chart > p { margin: 4px 0 8px; font-size: var(--fs-label); line-height: 1.45; color: var(--ui-muted); }
+
+/* A finder's dropdown (SearchBox.tsx). */
+.symbol-matches {
+  position: absolute; z-index: 50; top: calc(100% + 4px); right: 0; width: max(100%, 320px); max-width: calc(100vw - 64px); padding: 4px; margin: 0; list-style: none;
+  background: #fff; border: 1px solid var(--ui-line); border-radius: var(--ui-radius); box-shadow: var(--ui-shadow-2); font-size: var(--fs-label);
+}
+.symbol-matches li { display: flex; align-items: center; gap: 12px; min-height: 36px; padding: 4px 12px; border-radius: 6px; color: var(--ui-text); cursor: pointer; }
+.symbol-matches li.on { background: var(--ui-hover); }
+.symbol-matches li.none { color: var(--ui-muted); cursor: default; }
+.symbol-matches strong { flex: none; min-width: 56px; color: var(--ui-ink); }
+.symbol-matches span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.symbol-matches small { flex: none; font-size: var(--fs-tiny); color: var(--ui-muted); }
 
 /* ---------- Heatmap ---------- */
 .heatmap { position: relative; width: 100%; user-select: none; }
@@ -745,6 +838,7 @@ a.portal-action:hover { border-color: var(--ui-line-strong); background: var(--u
   .heatmap-head { position: relative; }
   .heatmap-head > div:first-child { padding-right: 72px; }
   .heatmap-png { position: absolute; top: 12px; right: 12px; }
+  .heatmap-sectors { width: 100%; }
   .heatmap-views, .heatmap-arrange { display: grid; grid-template-columns: 1fr 1fr; width: 100%; margin-left: 0; }
   .heatmap-modes { display: grid; grid-template-columns: repeat(4, 1fr); width: 100%; }
   .heatmap-modes button { padding: 0 2px; font-size: var(--fs-tiny); white-space: nowrap; }
@@ -757,22 +851,36 @@ button.ui-link { background: none; border: 0; padding: 0; font: inherit; cursor:
 }
 
 /* ---------- Calendar ---------- */
-.cal-legend { display: flex; flex-wrap: wrap; gap: 8px 16px; padding: 0 24px 16px; font-size: var(--fs-label); color: var(--ui-text); }
-.cal-legend span { display: inline-flex; align-items: center; gap: 6px; }
+.cal { display: grid; grid-template-columns: minmax(0, 1fr) 320px; overflow: hidden; border-radius: 0 0 var(--ui-radius) var(--ui-radius); }
+.cal-month { display: flex; flex-direction: column; min-width: 0; }
+.cal-side { min-width: 0; border-left: 1px solid var(--ui-line); }
+.cal-bar { display: flex; align-items: center; gap: 4px; min-height: 56px; padding: 8px 12px 8px 24px; }
+.cal-bar h3 { margin-right: auto; font-family: var(--font-supporting); font-size: var(--fs-body); font-weight: 600; color: var(--ui-ink); }
+.cal-none { padding: 0 24px 24px; font-size: var(--fs-label); color: var(--ui-muted); }
+.cal-show { margin: 0 24px 24px; }
 .cal-dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0; background: var(--cal); }
 .cal-dot.earnings, .cal-chip.earnings { --cal: #1a1a2e; }
+.ui-chip.on .cal-dot.earnings { --cal: #fff; }
 .cal-dot.fed, .cal-chip.fed { --cal: #7a4fd6; }
 .cal-dot.data, .cal-chip.data { --cal: #1d6fc9; }
 .cal-dot.market, .cal-chip.market { --cal: #6b7280; }
 .cal-dot.club, .cal-chip.club { --cal: #c8102e; }
-.cal-grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); border-top: 1px solid var(--ui-line); }
+.cal-grid { flex: 1; display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); grid-template-rows: auto; grid-auto-rows: 1fr; border-top: 1px solid var(--ui-line); }
 .cal-head { padding: 8px; font-size: var(--fs-label); font-weight: 500; color: var(--ui-muted); border-bottom: 1px solid var(--ui-line); }
-.cal-day { min-height: 104px; padding: 8px; border-right: 1px solid var(--ui-line); border-bottom: 1px solid var(--ui-line); min-width: 0; }
+.cal-day {
+  display: flex; flex-direction: column; align-items: stretch; min-width: 0; min-height: 104px; padding: 8px;
+  border: 0; border-right: 1px solid var(--ui-line); border-bottom: 1px solid var(--ui-line);
+  background: #fff; font: inherit; text-align: left; cursor: pointer;
+}
 .cal-day:nth-child(7n) { border-right: 0; }
+.cal-day:nth-last-child(-n + 7) { border-bottom: 0; }
 .cal-day.outside { background: var(--ui-bg); }
+.cal-day:hover { background: var(--ui-hover); }
+.cal-day.picked { box-shadow: inset 0 0 0 2px var(--ui-ink); }
+.cal-day:focus-visible { outline: 2px solid var(--ui-red); outline-offset: -2px; }
 .cal-day.outside .cal-num { color: var(--ui-faint); }
 .cal-day.closed { background: repeating-linear-gradient(135deg, var(--ui-bg), var(--ui-bg) 6px, var(--ui-hover) 6px, var(--ui-hover) 12px); }
-.cal-num { display: inline-flex; align-items: center; justify-content: center; min-width: 24px; height: 24px; border-radius: 12px; font-size: var(--fs-label); font-weight: 600; color: var(--ui-ink); }
+.cal-num { align-self: flex-start; display: inline-flex; align-items: center; justify-content: center; min-width: 24px; height: 24px; border-radius: 12px; font-size: var(--fs-label); font-weight: 600; color: var(--ui-ink); }
 .cal-day.today .cal-num { background: var(--ui-red); color: #fff; }
 .cal-chips { display: flex; flex-direction: column; gap: 4px; margin-top: 4px; }
 .cal-chip {
@@ -785,7 +893,7 @@ button.ui-link { background: none; border: 0; padding: 0; font: inherit; cursor:
 .cal-more { font-size: var(--fs-tiny); color: var(--ui-muted); padding-left: 2px; }
 .cal-dots { display: none; }
 .cal-agenda { list-style: none; margin: 0; padding: 0 24px 16px; }
-.cal-agenda > li { display: grid; grid-template-columns: 112px minmax(0, 1fr); gap: 16px; padding: 12px 0; border-top: 1px solid var(--ui-line); }
+.cal-agenda > li { display: grid; gap: 8px; padding: 12px 0; border-top: 1px solid var(--ui-line); }
 .cal-agenda > li:first-child { border-top: 0; padding-top: 0; }
 .cal-agenda-day { font-size: var(--fs-label); font-weight: 600; color: var(--ui-ink); }
 .cal-agenda ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
@@ -798,10 +906,13 @@ button.ui-link { background: none; border: 0; padding: 0; font: inherit; cursor:
 .cal-notes strong { color: var(--ui-ink); }
 .cal-chip-x { display: inline-flex; margin-left: 4px; padding: 2px; border: 0; border-radius: 50%; background: transparent; color: inherit; cursor: pointer; opacity: 0.8; }
 .cal-chip-x:hover { opacity: 1; background: rgba(255, 255, 255, 0.2); }
+@media (max-width: 1100px) {
+  .cal { grid-template-columns: minmax(0, 1fr); }
+  .cal-side { border-left: 0; border-top: 1px solid var(--ui-line); }
+}
 @media (max-width: 720px) {
   .cal-day { min-height: 54px; padding: 4px; }
   .cal-chips { display: none; }
   .cal-dots { display: flex; flex-wrap: wrap; gap: 3px; margin-top: 4px; padding-left: 4px; }
   .cal-head { padding: 6px 4px; text-align: center; }
-  .cal-agenda > li { grid-template-columns: minmax(0, 1fr); gap: 6px; }
 }

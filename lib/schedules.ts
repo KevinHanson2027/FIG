@@ -2,8 +2,10 @@
 // Pure parsing (no fetching) so it can be tested; lib/calendar.ts fetches.
 //  • FOMC decisions: federalreserve.gov/monetarypolicy/fomccalendars.htm
 //  • CPI, PPI, jobs report, JOLTS: the BLS release calendar (bls.ics)
-//  • GDP and PCE (Personal Income and Outlays): bea.gov/news/schedule
+//  • GDP and PCE (Personal Income and Outlays): the BEA's release dates file
 //  • Market holidays: NYSE rules, worked out for any year
+
+import { TZ } from '@/lib/format'
 
 export type ScheduledRelease = { date: string; time: string | null; name: string; detail: string | null }
 
@@ -62,27 +64,20 @@ export function parseBlsIcs(ics: string): ScheduledRelease[] {
   return out.sort((a, b) => a.date.localeCompare(b.date))
 }
 
-/** GDP and Personal Income and Outlays (PCE) from BEA's schedule page.
- *  Rows list upcoming releases in order without a year, so the year rolls
- *  over when the month goes backwards. */
-export function parseBeaSchedule(html: string, today: string): ScheduledRelease[] {
-  const out: ScheduledRelease[] = []
-  let year = Number(today.slice(0, 4))
-  const currentMonth = Number(today.slice(5, 7)) - 1
-  let lastMonth = -1
-  const rows = html.matchAll(/release-date">\s*([A-Za-z]+)\s+(\d{1,2})\s*<\/div>(?:\s*<small[^>]*>\s*([^<]*?)\s*<\/small>)?[\s\S]*?release-title[^>]*>\s*(?:<a[^>]*>)?\s*([^<]+?)\s*</g)
-  for (const [, monthName, day, time, title] of rows) {
-    const m = monthIndex(monthName)
-    if (m < 0) continue
-    if (lastMonth === -1 && m < currentMonth - 1) year++ // first row already in next year
-    else if (lastMonth !== -1 && m < lastMonth) year++
-    lastMonth = m
-    const name = /^GDP\b|Gross Domestic Product/i.test(title) && !/by (State|County|Industry)/i.test(title) ? 'GDP'
-      : /^Personal Income and Outlays/i.test(title) ? 'PCE inflation' : null
-    if (!name) continue
-    out.push({ date: iso(year, m + 1, Number(day)), time: time?.trim() || null, name, detail: title.replace(/\s+/g, ' ') })
+const BEA_RELEASES: [string, string][] = [['Gross Domestic Product', 'GDP'], ['Personal Income and Outlays', 'PCE inflation']]
+
+/** GDP and Personal Income and Outlays (PCE) from the BEA's release dates file, in Eastern time. */
+export function parseBeaDates(json: string): ScheduledRelease[] {
+  try {
+    const file = JSON.parse(json) as Record<string, { release_dates?: string[] }>
+    return BEA_RELEASES.flatMap(([release, name]) => (file[release]?.release_dates ?? []).filter(d => !Number.isNaN(Date.parse(d))).map(d => ({
+      date: new Date(d).toLocaleDateString('en-CA', { timeZone: TZ }),
+      time: new Date(d).toLocaleTimeString('en-US', { timeZone: TZ, hour: 'numeric', minute: '2-digit' }),
+      name, detail: null,
+    })))
+  } catch {
+    return []
   }
-  return out
 }
 
 /* ---------------------------------------------------------------------
@@ -147,17 +142,15 @@ export function marketHolidays(year: number): { date: string; name: string; earl
 
 export type Observation = { period: string; value: number } // period "2026-10" or "2026-Q3"
 
-/** Year-over-year change of the latest month that has a value a year earlier
- *  (skips gaps, like months not published during a shutdown). */
-export function latestYoY(obs: Observation[]): { value: number; period: string } | null {
+/** A monthly index as the percent change from a year earlier. Leaves out months
+ *  without a value a year before (a government shutdown can skip one). */
+export function yearOverYear(obs: Observation[]): Observation[] {
   const byPeriod = new Map(obs.map(o => [o.period, o.value]))
-  const sorted = [...obs].sort((a, b) => b.period.localeCompare(a.period))
-  for (const o of sorted.slice(0, 6)) {
+  return obs.flatMap(o => {
     const [y, m] = o.period.split('-')
     const prior = byPeriod.get(`${Number(y) - 1}-${m}`)
-    if (prior) return { value: o.value / prior - 1, period: o.period }
-  }
-  return null
+    return prior ? [{ period: o.period, value: (o.value / prior - 1) * 100 }] : []
+  })
 }
 
 /** "2026-10" → "Oct 2026", "2026-Q3" → "Q3 2026". */

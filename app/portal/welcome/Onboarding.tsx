@@ -4,7 +4,7 @@ import { useRouter } from 'next/navigation'
 import { ArrowLeft, ArrowRight, Check, Pencil } from 'lucide-react'
 import { createClient } from '@/lib/supabase/client'
 import { REQUESTABLE_ROLES, ROLES } from '@/lib/roles'
-import { classYearOptions, firstName, todayET } from '@/lib/format'
+import { classYearOptions, firstName, todayET, upcomingTerms } from '@/lib/format'
 import { publishProfile, requestSectorChange } from '@/lib/profile'
 import type { Member, MemberInternal, ProfileChange, RoleGrant, RoleRequest, SectorKind } from '@/lib/types'
 import { ImageUpload } from '@/components/portal/ImageUpload'
@@ -17,17 +17,6 @@ const STEP_LABELS: Record<StepId, string> = { about: 'About you', roles: 'Your r
 const BIO_MAX = 1500
 
 const keyOf = (role: string, sector: string | null) => (role === 'portfolio_manager' ? `portfolio_manager:${sector}` : role)
-
-function upcomingTerms() {
-  const now = new Date()
-  let season: 'Spring' | 'Fall' = now.getMonth() < 6 ? 'Spring' : 'Fall'
-  let year = now.getFullYear()
-  return Array.from({ length: 5 }, () => {
-    const t = `${season} ${year}`
-    if (season === 'Spring') season = 'Fall'; else { season = 'Spring'; year++ }
-    return t
-  })
-}
 
 export default function Onboarding({ member, heldRoles, requests, internal, pendingChange, sectors, initialStep }: {
   member: Member
@@ -64,7 +53,7 @@ export default function Onboarding({ member, heldRoles, requests, internal, pend
     bio: start.bio ?? member.bio ?? '',
   })
   const [changeId, setChangeId] = useState(pendingChange?.id ?? null)
-  const terms = useMemo(upcomingTerms, [])
+  const terms = useMemo(() => upcomingTerms(todayET()), [])
   const [plans, setPlans] = useState({
     abroad: Boolean(internal?.abroad_term),
     abroadTerm: internal?.abroad_term ?? terms[1],

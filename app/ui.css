@@ -149,6 +149,10 @@
 /* Lists and tables start with a line under the title. */
 .ui-card-head + .ui-card-body.tight,
 .ui-card-head + :not(.ui-card-body) { border-top: 1px solid var(--ui-line); }
+/* Filter buttons sit under the title, above that line. */
+.ui-card-head + .card-chips { padding: 0 24px 16px; border-top: 0; }
+.card-chips + * { border-top: 1px solid var(--ui-line); }
+.ui-card-head > .ui-btn-ghost { margin-right: -12px; } /* its text lines up with the card's edge */
 .ui-card-foot { padding: 16px 24px; border-top: 1px solid var(--ui-line); }
 
 /* ---------- Buttons ---------- */
@@ -339,8 +343,37 @@
 .ui-table tr.is-clickable { cursor: pointer; }
 .ui-table .num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .ui-table .nowrap { white-space: nowrap; }
-.ui-table th.sortable { cursor: pointer; user-select: none; }
-.ui-table th.sortable:hover { color: var(--ui-ink); }
+/* Column headings that sort (components/portal/sort.tsx). */
+.ui-sort {
+  display: inline-flex; align-items: center; gap: 4px; padding: 0; border: 0; border-radius: 4px;
+  background: none; color: inherit; font: inherit; text-align: inherit; white-space: inherit; cursor: pointer;
+}
+.ui-sort:hover, .ui-sort.on { color: var(--ui-ink); }
+.ui-sort:focus-visible { outline: none; box-shadow: var(--ui-focus); }
+
+/* ---------- A button that opens a small panel (a <details> element) ---------- */
+.ui-pop { position: relative; }
+.ui-pop > summary { list-style: none; }
+.ui-pop > summary::-webkit-details-marker { display: none; }
+.ui-pop-body {
+  position: absolute; z-index: 50; top: calc(100% + 4px); right: 0; display: grid; gap: 12px; min-width: 200px; padding: 16px;
+  background: #fff; border: 1px solid var(--ui-line); border-radius: var(--ui-radius); box-shadow: var(--ui-shadow-2);
+}
+.ui-pop-body .ui-check { white-space: nowrap; }
+
+/* ---------- Search boxes ---------- */
+.ui-search { position: relative; display: block; flex: 1 1 160px; max-width: 280px; }
+.ui-search > svg { position: absolute; left: 12px; top: 50%; transform: translateY(-50%); color: var(--ui-muted); pointer-events: none; }
+.ui-search > .ui-input { padding-left: 34px; }
+/* In a card's title row, fields are as tall as the small buttons. */
+.ui-card-head .ui-search { flex: 0 1 240px; }
+.ui-card-head .ui-search > .ui-input, .ui-select-sm { height: 32px; font-size: var(--fs-label); }
+.ui-select-sm { width: auto; padding-right: 32px; }
+@media (max-width: 640px) {
+  .ui-card-head .ui-search { flex: 1 1 100%; max-width: none; }
+  .ui-card-head .table-tools .ui-search { flex: 1; }
+  .ui-card-head .ui-search > .ui-input, .ui-select-sm { height: 40px; font-size: 16px; } /* stops iOS zoom */
+}
 
 /* ---------- Tabs ---------- */
 .ui-tabs {

@@ -148,7 +148,7 @@ function MeetingPanel({ meeting, members, records, canManage }: { meeting: Meeti
         <div className="ui-notice ui-notice-success" style={{ alignItems: 'center' }}>
           <DoorOpen size={18} />
           <div style={{ flex: 1 }}>
-            <strong>Check-in is open.</strong> Put this code on screen — members enter it from their portal home page.
+            <strong>Check-in is open.</strong> Put this code on screen — members enter it from their Dashboard.
           </div>
           <span className="checkin-code" aria-label={`Check-in code ${meeting.checkin_code.split('').join(' ')}`}>{meeting.checkin_code}</span>
         </div>

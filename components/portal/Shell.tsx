@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from 'react'
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
 import {
-  Activity, Briefcase, ChartLine, ChevronsUpDown, Globe, HeartHandshake, House, KeyRound,
+  Activity, Briefcase, ChartLine, ChevronsUpDown, Globe, HeartHandshake, LayoutDashboard,
   LogOut, Menu as MenuIcon, MessageSquarePlus, ShieldCheck, SquarePen, UserPlus, UserRound, Users, X,
 } from 'lucide-react'
 import type { Access } from '@/lib/roles'
@@ -22,15 +22,15 @@ const I = 18 // icon size
 /** The pages grouped under Sector Workspace (its tabs, in SectionTabs.tsx). */
 const SECTOR_WORKSPACE = ['/portal/sector', '/portal/tasks', '/portal/attendance', '/portal/resources', '/portal/interviews']
 
-// Everyone: Home, Portfolio, Sector Workspace, My Profile. Then a workspace
+// Everyone: Dashboard, Portfolio, Sector Workspace, My Profile. Then a workspace
 // for each role the member holds, and the co-presidents' Control Panel last.
 function buildNav(access: Access, badges: ShellBadges): NavSection[] {
   const sections: NavSection[] = [{
     items: [
-      { href: '/portal', label: 'Home', icon: <House size={I} />, exact: true },
-      { href: '/portal/portfolio', label: 'Portfolio', icon: <ChartLine size={I} />, match: ['/portal/portfolio', '/portal/tools'] },
+      { href: '/portal', label: 'Dashboard', icon: <LayoutDashboard size={I} />, exact: true },
+      { href: '/portal/portfolio', label: 'Portfolio', icon: <ChartLine size={I} /> },
       { href: '/portal/sector', label: 'Sector Workspace', icon: <Briefcase size={I} />, count: badges.tasks + badges.interviews, match: SECTOR_WORKSPACE },
-      { href: '/portal/profile', label: 'My Profile', icon: <UserRound size={I} />, match: ['/portal/profile', '/portal/account'] },
+      { href: '/portal/profile', label: 'My Profile', icon: <UserRound size={I} /> },
     ],
   }]
 
@@ -123,7 +123,6 @@ export function Shell({ member, access, badges, children }: {
             {menuOpen && (
               <div className="ui-menu-panel" role="menu">
                 <Link href="/portal/profile" role="menuitem"><UserRound size={16} /> My profile</Link>
-                <Link href="/portal/account" role="menuitem"><KeyRound size={16} /> Password &amp; sign-in</Link>
                 <Link href="/" role="menuitem"><Globe size={16} /> Public website</Link>
                 <hr />
                 <form action="/auth/signout" method="post">
@@ -149,7 +148,7 @@ export function Shell({ member, access, badges, children }: {
             <button type="button" onClick={() => setNavOpen(true)} aria-label="Open menu" aria-controls="portal-nav" aria-expanded={navOpen}>
               <MenuIcon size={22} />
             </button>
-            <Link href="/portal" aria-label="Portal home">
+            <Link href="/portal" aria-label="Dashboard">
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img src="/Website Assets/Logos/FIG Logo Red.svg" alt="FIG" />
             </Link>

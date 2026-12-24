@@ -35,6 +35,8 @@ export function HoldingsImport({ sectors, lastUpload, onClose }: {
   const [sell, setSell] = useState<Set<string>>(new Set())
   const [dates, setDates] = useState<Set<string>>(new Set())
   const [sales, setSales] = useState<SaleChoices>({})
+  /** Files chosen together are gone through one after the other. */
+  const [waiting, setWaiting] = useState<File[]>([])
 
   async function preview(f: LoadedFile, account?: number) {
     setBusy('reading')
@@ -59,9 +61,12 @@ export function HoldingsImport({ sectors, lastUpload, onClose }: {
     }
   }
 
-  async function choose(f: File | undefined | null) {
+  async function choose(files: File[]) {
+    // Positions first: purchase dates are checked against the share counts in it.
+    const [f, ...rest] = [...files].sort((a, b) => Number(/position/i.test(b.name)) - Number(/position/i.test(a.name)))
     if (!f) return
-    if (f.size > MAX_BYTES) { setError('That file is too large to be a Fidelity export.'); return }
+    setWaiting(rest)
+    if (f.size > MAX_BYTES) { setError(`${f.name} is too large to be a Fidelity export.`); return }
     await preview({ name: f.name, text: await f.text() })
   }
 
@@ -78,7 +83,8 @@ export function HoldingsImport({ sectors, lastUpload, onClose }: {
       if (!res.ok) { setError(res.error); return }
       toast.success(res.message)
       router.refresh()
-      onClose()
+      if (waiting.length) await next()
+      else onClose()
     } catch {
       setError('Couldn’t save. Check your connection and try again.')
     } finally {
@@ -92,10 +98,16 @@ export function HoldingsImport({ sectors, lastUpload, onClose }: {
     setError('')
   }
 
+  async function next() {
+    reset()
+    await choose(waiting)
+  }
+
   const changes = plan?.kind === 'positions'
     ? plan.updates.length + plan.added.length + [...sell].filter(id => !Object.values(added).some(a => a.matchId === id)).length + (plan.cash.before !== plan.cash.after ? 1 : 0)
     : plan?.kind === 'closed' ? (plan.partial ? 0 : plan.added.filter(a => sales[a.key]?.sold_on).length)
     : plan?.kind === 'dates' ? dates.size : 0
+  const nothing = plan !== null && plan.kind !== 'positions' && changes === 0
 
   return (
     <Modal
@@ -103,14 +115,14 @@ export function HoldingsImport({ sectors, lastUpload, onClose }: {
       onClose={onClose}
       wide
       title="Update from Fidelity"
-      description={plan ? <><FileSpreadsheet size={13} style={{ verticalAlign: -2 }} /> {file?.name}</> : 'Bring in shares, cost basis, cash, purchase dates and sales from a Fidelity download.'}
+      description={plan ? <><FileSpreadsheet size={13} style={{ verticalAlign: -2 }} /> {file?.name}{waiting.length > 0 && ` · ${waiting.length} more after this`}</> : 'Bring in shares, cost, cash, purchases and sales from Fidelity downloads.'}
       footer={plan ? (
         <>
-          <button type="button" className="ui-btn ui-btn-ghost" onClick={reset} style={{ marginRight: 'auto' }} disabled={busy !== ''}>Use another file</button>
+          <button type="button" className="ui-btn ui-btn-ghost" onClick={() => { reset(); setWaiting([]) }} style={{ marginRight: 'auto' }} disabled={busy !== ''}>Use another file</button>
           <button type="button" className="ui-btn ui-btn-secondary" onClick={onClose}>Cancel</button>
           {/* A positions file with no changes still records that holdings were checked against Fidelity. */}
-          <button type="button" className="ui-btn ui-btn-primary" onClick={apply} disabled={busy !== '' || (plan.kind !== 'positions' && changes === 0)}>
-            {busy === 'saving' ? 'Saving…' : plan.kind === 'closed' && plan.added.length > 0 && !plan.partial ? (changes > 0 ? `Add ${changes} sale${changes === 1 ? '' : 's'}` : 'Enter a sold date') : changes > 0 ? 'Apply update' : plan.kind === 'positions' ? 'Mark as up to date' : 'Nothing to change'}
+          <button type="button" className="ui-btn ui-btn-primary" onClick={nothing && waiting.length > 0 ? next : apply} disabled={busy !== '' || (nothing && waiting.length === 0)}>
+            {busy === 'saving' ? 'Saving…' : waiting.length > 0 ? (nothing ? 'Open the next file' : 'Apply and open the next file') : plan.kind === 'closed' && plan.added.length > 0 && !plan.partial ? (changes > 0 ? `Add ${changes} sale${changes === 1 ? '' : 's'}` : 'Enter a sold date') : changes > 0 ? 'Apply update' : plan.kind === 'positions' ? 'Mark as up to date' : 'Nothing to change'}
           </button>
         </>
       ) : undefined}
@@ -123,25 +135,25 @@ export function HoldingsImport({ sectors, lastUpload, onClose }: {
             className={`import-drop${over ? ' over' : ''}`}
             onDragOver={e => { e.preventDefault(); setOver(true) }}
             onDragLeave={() => setOver(false)}
-            onDrop={e => { e.preventDefault(); setOver(false); choose(e.dataTransfer.files?.[0]) }}
+            onDrop={e => { e.preventDefault(); setOver(false); choose([...e.dataTransfer.files]) }}
           >
             <Upload size={22} aria-hidden />
-            <strong>{busy === 'reading' ? 'Reading…' : 'Choose a Fidelity CSV'}</strong>
-            <span>or drop it here</span>
-            <input type="file" accept=".csv,text/csv" className="ui-sr-only" disabled={busy !== ''}
-              onChange={e => { choose(e.target.files?.[0]); e.target.value = '' }} />
+            <strong>{busy === 'reading' ? 'Reading…' : 'Choose Fidelity CSVs'}</strong>
+            <span>or drop them here, one or several</span>
+            <input type="file" accept=".csv,text/csv" multiple className="ui-sr-only" disabled={busy !== ''}
+              onChange={e => { choose([...(e.target.files ?? [])]); e.target.value = '' }} />
           </label>
           <p className="ui-hint" style={{ marginTop: 12 }}>{lastUpload ? `Last positions upload: ${lastUpload}.` : 'No positions file has been uploaded yet.'}</p>
           <ol className="import-steps">
-            <li><strong>Shares, cost basis, bonds and cash:</strong> on Fidelity.com open <em>Accounts → Positions</em> and use the download icon. Do this after every trade, or at least monthly.</li>
-            <li><strong>When each holding was bought:</strong> open <em>Activity &amp; Orders → History</em>, choose the longest date range, and download. A spreadsheet with <em>Symbol</em> and <em>Date</em> columns, saved as CSV, works too.</li>
+            <li><strong>Shares, cost, bonds and cash:</strong> on Fidelity.com open <em>Accounts → Positions</em> and use the download icon. Do this after every trade.</li>
+            <li><strong>Each purchase, with its date and price:</strong> open <em>Activity &amp; Orders → History</em>, choose the longest date range, and download. Do this after buying or selling. A spreadsheet with <em>Symbol</em>, <em>Date</em>, <em>Shares</em> and <em>Cost</em> columns, saved as CSV, works too.</li>
             <li><strong>What FIG sold:</strong> under <em>Accounts → Positions</em>, change the view to <em>Closed positions</em>, set the timeframe to <em>Custom</em> from 01/01/2013 to today, click Apply, and use the download icon.</li>
           </ol>
           <p className="ui-hint" style={{ marginTop: 12 }}>You review every change before anything is saved. Account numbers are never stored.</p>
         </>
       ) : plan.kind === 'positions' ? (
         <PositionsPreview plan={plan} sectors={sectors} added={added} setAdded={setAdded} sell={sell} setSell={setSell}
-          onAccount={i => file && preview(file, i)} busy={busy !== ''} />
+          onAccount={i => file && preview(file, i)} busy={busy !== ''} last={waiting.length === 0} />
       ) : plan.kind === 'closed' ? (
         <ClosedPreview plan={plan} sales={sales} setSales={setSales} onAccount={i => file && preview(file, i)} busy={busy !== ''} />
       ) : (
@@ -185,7 +197,7 @@ function UpdateRow({ u }: { u: PlanUpdate }) {
   )
 }
 
-export function PositionsPreview({ plan, sectors, added, setAdded, sell, setSell, onAccount, busy }: {
+export function PositionsPreview({ plan, sectors, added, setAdded, sell, setSell, onAccount, busy, last = true }: {
   plan: PositionsPlan
   sectors: string[]
   added: AddChoices
@@ -194,6 +206,8 @@ export function PositionsPreview({ plan, sectors, added, setAdded, sell, setSell
   setSell: React.Dispatch<React.SetStateAction<Set<string>>>
   onAccount: (i: number) => void
   busy: boolean
+  /** No other file follows this one. */
+  last?: boolean
 }) {
   const matched = useMemo(() => new Set(Object.values(added).map(a => a.matchId).filter(Boolean) as string[]), [added])
   const missing = plan.missing.filter(m => !matched.has(m.id))
@@ -208,6 +222,9 @@ export function PositionsPreview({ plan, sectors, added, setAdded, sell, setSell
         <AccountPicker plan={plan} onAccount={onAccount} busy={busy} />
         <span>{money(plan.fileValue, true)} in the account</span>
       </div>
+      {last && (plan.added.length > 0 || plan.updates.some(u => u.changed.includes('shares'))) && (
+        <p className="ui-hint" style={{ marginBottom: 16 }}>FIG bought or sold since the last upload. Add the History file next, so each purchase is listed with its date and price.</p>
+      )}
 
       <section className="import-section">
         <h3>Cash</h3>
@@ -398,7 +415,9 @@ export function ClosedPreview({ plan, sales, setSales, onAccount, busy }: {
   )
 }
 
-/* ---------- Purchase dates ---------- */
+/* ---------- Purchases ---------- */
+
+const purchases = (n: number) => (n === 1 ? '1 purchase' : `${n} purchases`)
 
 export function DatesPreview({ plan, dates, setDates }: { plan: DatesPlan; dates: Set<string>; setDates: React.Dispatch<React.SetStateAction<Set<string>>> }) {
   const toggle = (id: string) => setDates(s => { const n = new Set(s); if (n.has(id)) n.delete(id); else n.add(id); return n })
@@ -406,32 +425,32 @@ export function DatesPreview({ plan, dates, setDates }: { plan: DatesPlan; dates
   return (
     <div>
       <div className="import-summary">
-        <span><strong>Purchase dates</strong> from {plan.source === 'history' ? 'Fidelity activity' : 'your spreadsheet'}</span>
+        <span><strong>Purchases</strong> from {plan.source === 'history' ? 'Fidelity’s history' : 'your spreadsheet'}</span>
         {range && <span>{range}</span>}
         {plan.unchanged > 0 && <span>{plan.unchanged} already match</span>}
       </div>
       {plan.items.length === 0 ? (
         <p className="ui-small ui-muted" style={{ lineHeight: 1.6 }}>
-          No new purchase dates for current holdings in this file.
-          {plan.source === 'history' && ' Fidelity only lets you download recent activity, so older purchases need a date added by hand (pencil on the holding).'}
+          Nothing new about current holdings in this file.
+          {plan.source === 'history' && ' Fidelity only lets you download recent years, so older purchases have to come from a spreadsheet.'}
         </p>
       ) : (
         <>
           {plan.source === 'history' && (
             <p className="ui-small ui-muted" style={{ marginBottom: 10, lineHeight: 1.55 }}>
-              Dates are checked against today&apos;s share counts. Holdings bought before this file starts are left unchecked, so add their dates by hand.
+              Purchases are checked against Fidelity&apos;s shares and cost. Anything bought before this file starts is left unchecked.
             </p>
           )}
           <div className="import-scroll" style={{ maxHeight: 380 }}>
             <table className="ui-table">
-              <thead><tr><th aria-label="Use" /><th>Holding</th><th>Now</th><th>From the file</th><th>Check</th></tr></thead>
+              <thead><tr><th aria-label="Use" /><th>Holding</th><th>First bought now</th><th>From the file</th><th>Check</th></tr></thead>
               <tbody>
                 {plan.items.map(i => (
                   <tr key={i.id}>
                     <td style={{ width: 36 }}><input type="checkbox" aria-label={`Use ${day(i.date)} for ${i.label}`} checked={dates.has(i.id)} onChange={() => toggle(i.id)} /></td>
                     <td><strong style={{ color: 'var(--ui-ink)' }}>{i.label}</strong></td>
-                    <td className="nowrap ui-muted">{i.current ? day(i.current) : '—'}</td>
-                    <td className="nowrap">{day(i.date)}</td>
+                    <td className="nowrap ui-muted">{i.current ? day(i.current) : '—'}{i.had > 0 && <span className="cell-sub">{purchases(i.had)}</span>}</td>
+                    <td className="nowrap">{day(i.date)}{i.buys && <span className="cell-sub">{purchases(i.buys.length)}</span>}</td>
                     <td className="ui-small" style={{ color: i.ok ? 'var(--ui-green)' : 'var(--ui-amber)' }}>{i.note || 'From your sheet'}</td>
                   </tr>
                 ))}
@@ -439,6 +458,11 @@ export function DatesPreview({ plan, dates, setDates }: { plan: DatesPlan; dates
             </table>
           </div>
         </>
+      )}
+      {plan.incomplete.length > 0 && (
+        <p className="ui-hint" style={{ marginTop: 10 }}>
+          Not complete: {plan.incomplete.join(', ')}. This file doesn’t account for all of {plan.incomplete.length === 1 ? 'its' : 'their'} shares or cost, so the portal only lists the first purchase date.
+        </p>
       )}
       {plan.unmatched > 0 && <p className="ui-hint" style={{ marginTop: 10 }}>{plan.unmatched} other symbol{plan.unmatched === 1 ? '' : 's'} in the file (sold holdings, the money market) {plan.unmatched === 1 ? 'was' : 'were'} ignored.</p>}
     </div>

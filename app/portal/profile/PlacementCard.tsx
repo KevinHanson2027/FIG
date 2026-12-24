@@ -2,8 +2,7 @@
 // A member's own line on the public Placements page: their latest internship
 // or job. Everything else on the card comes from their profile.
 import { useState } from 'react'
-import Link from 'next/link'
-import { BriefcaseBusiness, ExternalLink, Trash2 } from 'lucide-react'
+import { ExternalLink, Trash2 } from 'lucide-react'
 import { createClient } from '@/lib/supabase/client'
 import { isKnownCompany, websiteUrl } from '@/lib/companies'
 import type { Placement } from '@/lib/types'
@@ -44,17 +43,17 @@ export default function PlacementCard({ member, placement }: {
   }
 
   return (
-    <section className="ui-card profile-placement">
+    <section className="ui-card">
       <div className="ui-card-head">
-        <div>
-          <h2><BriefcaseBusiness size={18} /> Internship or job</h2>
-          <p>Your latest role. It appears on the public Placements page{classYear ? ` under Class of ${classYear}` : ''}, with your photo and LinkedIn.</p>
+        <div style={{ flex: 1, minWidth: 0 }}>
+          <h2>Internship or job</h2>
+          <p>Your latest role, for the public Placements page{classYear ? ` (Class of ${classYear})` : ''}.</p>
         </div>
-        <a href="/placements" target="_blank" rel="noopener noreferrer" className="ui-btn ui-btn-ghost ui-btn-sm"><ExternalLink size={15} /> View page</a>
+        <a href="/placements" target="_blank" rel="noopener noreferrer" className="ui-btn ui-btn-ghost ui-btn-sm">View page <ExternalLink size={15} /></a>
       </div>
       <div className="ui-card-body">
         {!classYear ? (
-          <Notice tone="info">Add your graduation year under <Link className="ui-link" href="/portal/profile?tab=plans">Team, plans &amp; roles</Link> first, so we know which class to list you under.</Notice>
+          <Notice tone="info">Choose your graduation year above and publish it first, so we know which class to list you under.</Notice>
         ) : (
           <form onSubmit={save} className="ui-form">
             <div className="ui-form-grid">
@@ -77,11 +76,11 @@ export default function PlacementCard({ member, placement }: {
               )}
             </div>
             <div className="ui-row">
-              <button type="submit" className="ui-btn ui-btn-primary ui-btn-sm" disabled={pending || !dirty || badWebsite || !role.trim() || !company.trim()}>
+              <button type="submit" className="ui-btn ui-btn-primary" disabled={pending || !dirty || badWebsite || !role.trim() || !company.trim()}>
                 {placement ? 'Save changes' : 'Add to Placements'}
               </button>
               {placement && (
-                <button type="button" className="ui-btn ui-btn-ghost ui-btn-sm" onClick={remove} disabled={pending}><Trash2 size={15} /> Remove</button>
+                <button type="button" className="ui-btn ui-btn-ghost" onClick={remove} disabled={pending}><Trash2 size={15} /> Remove</button>
               )}
             </div>
           </form>

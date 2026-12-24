@@ -14,7 +14,7 @@
 // saves the view on screen as an image.
 // Arrangement: Normal groups tiles by sector and sizes them by value; Winners &
 // Losers splits the map in half, gainers on one side and decliners on the
-// other, each sized by how big its return is.
+// other, each sized by how big its return is. Either can show just one sector.
 import { useEffect, useMemo, useRef, useState } from 'react'
 import Link from 'next/link'
 import { Download } from 'lucide-react'
@@ -211,7 +211,11 @@ export function LivePortfolioHeatmap() {
   return <PortfolioHeatmap items={items} sized={portfolio.hasValues} quotedAt={portfolio.quotedAt} />
 }
 
-export function PortfolioHeatmap({ items, sized, quotedAt = null }: { items: HeatItem[]; sized: boolean; quotedAt?: number | null }) {
+function PortfolioHeatmap({ items: all, sized, quotedAt = null }: { items: HeatItem[]; sized: boolean; quotedAt?: number | null }) {
+  const [picked, setPicked] = useState('')
+  const names = useMemo(() => [...new Set(all.map(i => i.sector))].sort((a, b) => Number(a === PORTFOLIO_LEVEL) - Number(b === PORTFOLIO_LEVEL) || a.localeCompare(b)), [all])
+  const only = names.includes(picked) ? picked : ''
+  const items = useMemo(() => (only ? all.filter(i => i.sector === only) : all), [all, only])
   const box = useRef<HTMLDivElement>(null)
   const [width, setWidth] = useState(0)
   const [view, setView] = useState<View>('market')
@@ -231,7 +235,7 @@ export function PortfolioHeatmap({ items, sized, quotedAt = null }: { items: Hea
   }, [])
 
   // Starting prices for the 1W … 3Y windows, fetched the first time one is picked.
-  const symbols = useMemo(() => [...new Set(items.map(i => i.ticker?.trim().toUpperCase()).filter((s): s is string => Boolean(s)))].sort().join(','), [items])
+  const symbols = useMemo(() => [...new Set(all.map(i => i.ticker?.trim().toUpperCase()).filter((s): s is string => Boolean(s)))].sort().join(','), [all])
   const period = isPeriod(mode)
   useEffect(() => {
     if (!period || !symbols) return
@@ -324,14 +328,14 @@ export function PortfolioHeatmap({ items, sized, quotedAt = null }: { items: Hea
     setSaving(true)
     try {
       const blob = await drawPng({
-        sectors, view, mode, split, weightOf, move, gray, hidden,
+        sectors, view, mode, split, weightOf, move, gray, hidden, only,
         font: getComputedStyle(box.current).fontFamily || 'sans-serif',
         asOf: priceTime(quotedAt), today: todayET(),
       })
       if (!blob) return
       const a = document.createElement('a')
       a.href = URL.createObjectURL(blob)
-      a.download = `fig-heatmap-${view}-${mode === 'day' ? 'today' : mode === 'total' ? 'since-bought' : mode.toLowerCase()}${split ? '-winners-losers' : ''}-${todayET()}.png`
+      a.download = `fig-heatmap-${view}-${mode === 'day' ? 'today' : mode === 'total' ? 'since-bought' : mode.toLowerCase()}${split ? '-winners-losers' : ''}${only ? `-${only.toLowerCase().replace(/[^a-z]+/g, '-')}` : ''}-${todayET()}.png`
       a.click()
       setTimeout(() => URL.revokeObjectURL(a.href), 1000)
     } finally {
@@ -366,6 +370,10 @@ export function PortfolioHeatmap({ items, sized, quotedAt = null }: { items: Hea
               <button key={m.id} type="button" className={mode === m.id ? 'on' : ''} aria-pressed={mode === m.id} onClick={() => setMode(m.id)}>{m.label}</button>
             ))}
           </div>
+          <select className="ui-select ui-select-sm heatmap-sectors" aria-label="Sector" value={only} onChange={e => { setPicked(e.target.value); setHover(null) }}>
+            <option value="">All sectors</option>
+            {names.map(s => <option key={s} value={s}>{s}</option>)}
+          </select>
           <div className="ui-segmented heatmap-arrange" role="group" aria-label="Arrangement">
             {ARRANGES.map(a => (
               <button key={a.id} type="button" className={arrange === a.id ? 'on' : ''} aria-pressed={arrange === a.id} title={a.hint} onClick={() => setArrange(a.id)}>{a.label}</button>
@@ -462,12 +470,14 @@ export function PortfolioHeatmap({ items, sized, quotedAt = null }: { items: Hea
 
 /** Draws the heatmap as it looks on screen (at a fixed 1200 px wide) onto a
  *  canvas: title, the boxes, the color scale and a footer. */
-async function drawPng({ sectors, view, mode, split, weightOf, move, gray, hidden, font, asOf, today }: {
+async function drawPng({ sectors, view, mode, split, weightOf, move, gray, hidden, only, font, asOf, today }: {
   sectors: Sector[]
   view: View
   mode: Mode
   split: boolean
   hidden: number
+  /** The sector shown, if it's just one. */
+  only: string
   weightOf: (i: HeatItem) => number
   move: (i: HeatItem) => Move
   gray: number
@@ -513,7 +523,7 @@ async function drawPng({ sectors, view, mode, split, weightOf, move, gray, hidde
   // Title and what the colors mean.
   ctx.fillStyle = ink
   ctx.font = `700 24px ${font}`
-  ctx.fillText(`FIG holdings heatmap · ${view === 'market' ? 'Market' : 'Portfolio'} view${split ? ' · Winners & Losers' : ''}`, PAD, PAD + 24)
+  ctx.fillText(`FIG holdings heatmap · ${view === 'market' ? 'Market' : 'Portfolio'} view${split ? ' · Winners & Losers' : ''}${only ? ` · ${only}` : ''}`, PAD, PAD + 24)
   ctx.fillStyle = muted
   ctx.font = `500 14px ${font}`
   const when = `${day(today)}${asOf ? ` · prices as of ${asOf}` : ''}`

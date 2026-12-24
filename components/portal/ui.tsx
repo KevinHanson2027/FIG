@@ -2,6 +2,7 @@
 import Link from 'next/link'
 import { CircleCheck, CircleX, Info, TriangleAlert } from 'lucide-react'
 import { pct } from '@/lib/format'
+import { TabStrip } from './TabStrip'
 
 export function PageHeader({ title, description, actions }: { title: string; description?: React.ReactNode; actions?: React.ReactNode }) {
   return (
@@ -99,7 +100,7 @@ export function Tabs({ tabs, active, basePath, params = {} }: {
   params?: Record<string, string | undefined>
 }) {
   return (
-    <nav className="ui-tabs" aria-label="Sections">
+    <TabStrip label="Sections" active={active}>
       {tabs.map(t => {
         const q = new URLSearchParams()
         for (const [k, v] of Object.entries(params)) if (v) q.set(k, v)
@@ -111,21 +112,21 @@ export function Tabs({ tabs, active, basePath, params = {} }: {
           </Link>
         )
       })}
-    </nav>
+    </TabStrip>
   )
 }
 
 /** Tabs that link to separate pages, e.g. the sections of Portfolio or Sector Workspace. */
 export function SubNav({ items, label = 'Sections' }: { items: { href: string; label: string; active: boolean; count?: number }[]; label?: string }) {
   return (
-    <nav className="ui-tabs" aria-label={label}>
+    <TabStrip label={label} active={items.find(t => t.active)?.href ?? ''}>
       {items.map(t => (
         <Link key={t.href} href={t.href} className={`ui-tab${t.active ? ' active' : ''}`} aria-current={t.active ? 'page' : undefined} scroll={false}>
           {t.label}
           {t.count !== undefined && t.count > 0 && <span className="count">{t.count}</span>}
         </Link>
       ))}
-    </nav>
+    </TabStrip>
   )
 }
 
@@ -133,7 +134,7 @@ export function NoAccess({ what }: { what: string }) {
   return (
     <div className="ui-card">
       <EmptyState title="You don't have access to this page" icon={<CircleX size={22} />}>
-        {what} If you think you should, request the role from your profile or ask a co-president.
+        {what} If you think you should, ask a co-president.
       </EmptyState>
     </div>
   )

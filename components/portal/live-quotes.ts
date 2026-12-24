@@ -6,11 +6,13 @@
 // or half-typed on the page stays as it is.
 import { useEffect, useMemo, useSyncExternalStore } from 'react'
 import { marketHours } from '@/lib/format'
+import { keepsStockHours } from '@/lib/markets'
 import type { Quote } from '@/lib/types'
 
 /** Time between price updates while the market is open. */
 export const POLL_MS = 10_000
-/** When nothing has traded for a while (a market holiday), check less often. */
+/** When nothing has traded for a while (a market holiday), check less often.
+ *  Also how often futures, crypto and foreign markets are checked after hours. */
 const QUIET_MS = 60_000
 const QUIET_AFTER = 20 * 60_000
 /** Symbols per request; /api/quotes accepts up to 80. */
@@ -65,14 +67,10 @@ function keep(q: Quote | null | undefined) {
   return true
 }
 
-/** Futures, currencies and crypto trade around the clock, so they say nothing
- *  about whether the stock market is live. */
-const ROUND_THE_CLOCK = /=|-USD$|\.NYB$/
-
-/** Newest trade time among stock-market symbols. */
+/** Newest trade time among US stocks and funds. */
 function newestTime() {
   let t = 0
-  for (const [symbol, q] of quotes) if (q.time && q.time > t && !ROUND_THE_CLOCK.test(symbol)) t = q.time
+  for (const [symbol, q] of quotes) if (q.time && q.time > t && keepsStockHours(symbol)) t = q.time
   return t
 }
 
@@ -122,9 +120,9 @@ function fetchSoon() {
 function tick() {
   if (!watchers.size || document.visibilityState !== 'visible') return
   const hours = marketHours()
-  if (!hours.refresh) return
+  if (!hours.refresh && wanted().every(keepsStockHours)) return
   const newest = newestTime()
-  const quiet = hours.open && newest > 0 && Date.now() - newest > QUIET_AFTER
+  const quiet = !hours.refresh || (hours.open && newest > 0 && Date.now() - newest > QUIET_AFTER)
   if (Date.now() - lastFetch >= (quiet ? QUIET_MS : POLL_MS) - 250) void refreshQuotes()
 }
 
@@ -150,6 +148,8 @@ function watch(symbols: string[], initial: Record<string, Quote>) {
   // The server priced the page moments ago, so the first update can wait a round.
   if (!lastFetch) lastFetch = Date.now()
   start()
+  // Another part of the page may already have a price that this one started without.
+  if (symbols.some(s => quotes.has(s) && !initial[s])) publish({ version: status.version + 1, newest: newestTime() })
   if (symbols.some(s => !quotes.has(s) && !tried.has(s))) fetchSoon()
   return () => {
     watchers.delete(id)

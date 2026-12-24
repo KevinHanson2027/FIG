@@ -3,7 +3,7 @@
 // One row per stock; opening it lists every purchase with its sale. The numbers
 // on top always describe the rows below them, so they follow the filters.
 import { Fragment, useMemo, useState } from 'react'
-import { ArrowDown, ArrowUp, ChevronDown, ChevronRight, Download, Pencil, Plus, Search } from 'lucide-react'
+import { ChevronDown, ChevronRight, Download, Pencil, Plus } from 'lucide-react'
 import { createClient } from '@/lib/supabase/client'
 import { groupTrades, holdingCost, isCusipSymbol, totalsOf, tradeGain, type ClosedPosition, type SoldHolding } from '@/lib/closed'
 import { symbolKey } from '@/lib/logos'
@@ -11,7 +11,10 @@ import { day, heldFor, money, num, shortDate, todayET } from '@/lib/format'
 import type { AssetType, ClosedTrade } from '@/lib/types'
 import { Modal } from './Modal'
 import { must, useConfirm, useMutation } from './feedback'
-import { ASSET_TYPES, Gain } from './HoldingsTable'
+import { ASSET_TYPES } from './HoldingForm'
+import { Gain } from './HoldingDetails'
+import { SearchBox, finds } from './SearchBox'
+import { SortHead, sorted, useSort } from './sort'
 import { StockLogo } from './StockLogo'
 import { Badge, EmptyState, Notice } from './ui'
 
@@ -22,9 +25,6 @@ const FIRST = 50
 
 const isBond = (t: Pick<ClosedTrade, 'asset_type'>) => t.asset_type === 'bond'
 const saleDays = (trades: ClosedTrade[]) => new Set(trades.map(t => t.sold_on)).size
-
-/** "Mid-Cap" and "mid cap" both match, and a search finds the start of any word. */
-const words = (s: string) => ` ${s.toLowerCase().replace(/[^a-z0-9&]+/g, ' ')}`
 
 function toCsv(positions: ClosedPosition[]) {
   const head = ['Symbol', 'Name', 'Type', 'Bought', 'Sold', 'Shares or face', 'Cost', 'Sold for', 'Gain $', 'Gain %']
@@ -47,7 +47,7 @@ export function ClosedPositions({ trades, held, waiting, canManage }: {
 }) {
   const [query, setQuery] = useState('')
   const [year, setYear] = useState('all')
-  const [sort, setSort] = useState<{ key: SortKey; asc: boolean }>({ key: 'last_sold', asc: false })
+  const { sort, toggle: sortBy } = useSort<SortKey>({ key: 'last_sold', asc: false })
   const [open, setOpen] = useState<Set<string>>(new Set())
   const [all, setAll] = useState(false)
   const [editing, setEditing] = useState<{ trade?: ClosedTrade; from?: SoldHolding } | null>(null)
@@ -56,29 +56,19 @@ export function ClosedPositions({ trades, held, waiting, canManage }: {
   const updated = useMemo(() => trades.reduce((latest, t) => (t.updated_at > latest ? t.updated_at : latest), ''), [trades])
 
   const positions = useMemo(() => {
-    const wanted = words(query).trimEnd()
-    const list = groupTrades(trades.filter(t => (year === 'all' || t.sold_on.startsWith(year)) && words(`${t.symbol} ${t.name}`).includes(wanted)))
-    if (sort.key === 'last_sold' && !sort.asc) return list // already in this order
-    return list.sort((a, b) => {
-      const av = a[sort.key], bv = b[sort.key]
-      const cmp = typeof av === 'number' && typeof bv === 'number' ? av - bv : String(av ?? '').localeCompare(String(bv ?? ''))
-      return sort.asc ? cmp : -cmp
-    })
+    const list = groupTrades(trades.filter(t => (year === 'all' || t.sold_on.startsWith(year)) && finds(query, `${t.symbol} ${t.name}`)))
+    if (sort?.key === 'last_sold' && !sort.asc) return list // already in this order
+    return sorted(list, sort, (p, key) => p[key])
   }, [trades, query, year, sort])
   const totals = useMemo(() => totalsOf(positions), [positions])
   const winners = positions.filter(p => p.gain > 0).length
   const rows = all ? positions : positions.slice(0, FIRST)
   const toggle = (key: string) => setOpen(s => { const n = new Set(s); if (n.has(key)) n.delete(key); else n.add(key); return n })
 
-  function header(key: SortKey, label: string, numeric = false, extra = '') {
-    const active = sort.key === key
-    return (
-      <th className={`sortable${numeric ? ' num' : ''}${extra ? ` ${extra}` : ''}`} aria-sort={active ? (sort.asc ? 'ascending' : 'descending') : 'none'}
-        onClick={() => setSort(s => ({ key, asc: s.key === key ? !s.asc : key === 'label' }))}>
-        {label} {active && (sort.asc ? <ArrowUp size={12} style={{ verticalAlign: -1 }} /> : <ArrowDown size={12} style={{ verticalAlign: -1 }} />)}
-      </th>
-    )
-  }
+  const header = (key: SortKey, label: string, numeric = false, extra = '') => (
+    // Dates sort newest first, like numbers.
+    <SortHead id={key} label={label} numeric={numeric} sort={sort} onSort={k => sortBy(k, k !== 'label')} className={extra} />
+  )
 
   function exportCsv() {
     const a = document.createElement('a')
@@ -134,10 +124,7 @@ export function ClosedPositions({ trades, held, waiting, canManage }: {
         ) : (
           <>
             <div className="closed-filters">
-              <label className="closed-search">
-                <Search size={15} aria-hidden />
-                <input className="ui-input" type="search" placeholder="Search ticker or company" aria-label="Search closed positions" value={query} onChange={e => setQuery(e.target.value)} />
-              </label>
+              <SearchBox value={query} onChange={setQuery} label="Search closed positions" placeholder="Search ticker or company" />
               <select className="ui-select" aria-label="Year sold" value={year} onChange={e => setYear(e.target.value)}>
                 <option value="all">All years</option>
                 {years.map(y => <option key={y} value={y}>Sold in {y}</option>)}

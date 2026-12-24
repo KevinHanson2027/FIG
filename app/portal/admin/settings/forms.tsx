@@ -116,7 +116,7 @@ export function GraduationCard({ seniors, nextClass, missingYear, viewerId }: { 
       )}
       <div className="ui-card-foot">
         <p className="ui-small ui-muted" style={{ lineHeight: 1.55 }}>
-          <strong style={{ color: 'var(--ui-ink)' }}>Handing off leadership:</strong> incoming leaders request their role under My Profile, and you approve it in the Inbox. You can also assign roles directly in Members &amp; roles. Graduate outgoing admins last. New co-presidents should also set a new one-time password.
+          <strong style={{ color: 'var(--ui-ink)' }}>Handing off leadership:</strong> give incoming leaders their role in Members &amp; roles, and graduate outgoing co-presidents last. New co-presidents should also set a new one-time password.
           {missingYear > 0 && <> {missingYear} member{missingYear === 1 ? ' has' : 's have'} no graduation year and won&apos;t appear here.</>}
         </p>
       </div>

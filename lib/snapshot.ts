@@ -14,21 +14,9 @@ const HARD_ASSETS: [string, string, MarketLine['unit']][] = [
   ['SI=F', 'Silver', 'usd'], ['BTC-USD', 'Bitcoin', 'usd'], ['CL=F', 'Oil (WTI)', 'usd'],
 ]
 
-/** The market strip on the portal home page: four lines, kept short on purpose
- *  (the rest are on Portfolio → Overview). Quotes only, so it loads fast. The
- *  S&P 500 must stay: Home compares the fund's day with it. */
-const HOME_MARKETS: [string, string, MarketLine['unit']][] = [
-  ['^GSPC', 'S&P 500', 'index'], ['^IXIC', 'Nasdaq', 'index'], ['^DJI', 'Dow 30', 'index'], ['^TNX', '10-yr Treasury', 'yield'],
-]
-
 function toLine(quotes: Record<string, Quote>, symbol: string, label: string, unit: MarketLine['unit']): MarketLine {
   const q = quotes[symbol.toUpperCase()]
   return { symbol, label, price: q?.price ?? null, change: q?.change ?? null, changePct: q?.changePct ?? null, unit }
-}
-
-export async function getHomeMarkets(): Promise<{ lines: MarketLine[]; quotes: Record<string, Quote> }> {
-  const quotes = await getQuotes(HOME_MARKETS.map(s => s[0]))
-  return { lines: HOME_MARKETS.map(([s, l, u]) => toLine(quotes, s, l, u)), quotes }
 }
 
 export type MarketSnapshot = {

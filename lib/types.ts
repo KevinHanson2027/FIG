@@ -1,4 +1,5 @@
 // Row shapes for the Supabase tables (see supabase/schema.sql).
+import type { PurchaseBook } from '@/lib/purchases'
 
 export type Role =
   | 'admin'
@@ -392,7 +393,7 @@ export type FidelitySync = {
   /** Fidelity's last price per ticker in that file. Used only if a live quote is unavailable. */
   prices?: Record<string, number>
 }
-/** A date added by hand to Portfolio → Calendar (an IPO, a speaker, a deadline). */
+/** A date added by hand to Dashboard → Calendar (an IPO, a speaker, a deadline). */
 export type CalendarNote = { id: string; date: string; title: string }
 export type PortfolioSettings = {
   cash: number
@@ -404,6 +405,8 @@ export type PortfolioSettings = {
   /** Hand-added calendar dates, and extra tickers whose earnings the club follows. */
   events?: CalendarNote[]
   watch?: string[]
+  /** Each purchase behind the current holdings, from Fidelity's activity history. */
+  purchases?: PurchaseBook
 }
 export type DonationSettings = {
   rate: number

@@ -1,14 +1,17 @@
 'use client'
-// Portfolio → Allocation: the fund by sector in dollars (bars) and as weights
-// (pie), and those weights against the Dow Jones. FIG's side follows the live
-// prices, so these go inside <LivePortfolio>; the Dow's weights come from the
-// server (lib/dow.ts) when the page loads. A sector has the same color in both
-// charts, and pointing at it in one also picks it out in the other.
-import { useState } from 'react'
+// Portfolio → Allocation: FIG's stocks against the Dow Jones U.S. Total Market
+// Index, the way Fidelity shows it, then the whole fund by FIG sector in dollars
+// (bars) and as weights (pie). FIG's side follows the live prices, so these go
+// inside <LivePortfolio>; the index and each holding's standard sectors come from
+// the server (lib/benchmark.ts). A FIG sector has the same color in the bars and
+// the pie, and pointing at it in one also picks it out in the other.
+import { useState, type CSSProperties } from 'react'
+import { ArrowDown, ArrowUp } from 'lucide-react'
 import { money } from '@/lib/format'
-import { allocation, compareWithDow, type DowStock, type Slice } from '@/lib/allocation'
-import { OVERWEIGHT_COLOR, UNDERWEIGHT_COLOR, VIZ } from '@/lib/viz'
+import { allocation, compareWithIndex, type SectorMix, type SectorWeight, type Slice } from '@/lib/allocation'
+import { VIZ } from '@/lib/viz'
 import { usePortfolio } from './LivePortfolio'
+import { sorted, useSort } from './sort'
 import { Card, EmptyState } from './ui'
 
 const percent = (weight: number) => `${(weight * 100).toFixed(1)}%`
@@ -33,10 +36,10 @@ export function AllocationCharts({ sectors }: { sectors: string[] }) {
   return (
     <>
       <div className="ui-grid ui-grid-2 alloc-cards">
-        <Card title="Allocation" description={`Dollars in each sector. ${money(portfolio.total)} in all.`}>
+        <Card title="Allocation" description={`Dollars in each FIG sector, with bonds and cash. ${money(portfolio.total)} in all.`}>
           <Bars {...shared} />
         </Card>
-        <Card title="Weighting" description="Each sector’s share of the fund.">
+        <Card title="Weighting" description="Each FIG sector’s share of the whole fund.">
           <Pie {...shared} />
         </Card>
       </div>
@@ -153,80 +156,85 @@ function Details({ slices, hover }: { slices: Slice[]; hover: NonNullable<Hover>
   )
 }
 
-/** FIG's weights against the Dow's: over or underweight, and by how much. */
-export function DowComparison({ dow, sectors }: { dow: DowStock[] | null; sectors: string[] }) {
-  const portfolio = usePortfolio()
-  if (!portfolio.hasValues) return null
-  if (!dow) {
-    return (
-      <Card title="Compared with the Dow Jones">
-        <EmptyState title="The Dow’s prices didn’t load">Reload the page in a minute to try again.</EmptyState>
-      </Card>
-    )
-  }
+const INDEX_NAME = 'Dow Jones U.S. Total Market Index'
+const NUMBERS = { fig: 'FIG', index: 'Index', diff: 'Difference' } as const
 
-  const rows = compareWithDow(allocation(portfolio, sectors), dow)
-  const max = Math.max(...rows.map(r => Math.abs(r.diff)), 1)
-  const over = rows[0], under = rows[rows.length - 1]
-  const summary = [
-    over.stance === 'Overweight' && `most overweight in ${over.sector}, ${over.diff.toFixed(1)} points above the Dow`,
-    under.stance === 'Underweight' && `most underweight in ${under.sector}, ${Math.abs(under.diff).toFixed(1)} points below it`,
-  ].filter(Boolean).join(', and ')
+/** FIG's stocks against the index: a column for each sector and a line where the
+ *  index is, with the numbers underneath. On small screens each sector is a row. */
+export function IndexComparison({ index, mixes }: { index: SectorMix; mixes: Record<string, SectorMix> }) {
+  const portfolio = usePortfolio()
+  const { sort, toggle } = useSort<keyof typeof NUMBERS>({ key: 'fig', asc: false })
+  const [hover, setHover] = useState<{ sector: string; x: number; y: number } | null>(null)
+  const { rows, total, missing } = compareWithIndex(portfolio.positions, mixes, index)
+  if (!total) return null
+
+  const tallest = Math.max(...rows.flatMap(r => [r.fig, r.index]))
+  const byDiff = [...rows].sort((a, b) => b.diff - a.diff)
+  const over = byDiff[0], under = byDiff[byDiff.length - 1]
+  const shown = rows.find(r => r.sector === hover?.sector)
 
   return (
-    <Card title="Compared with the Dow Jones" description={summary ? `FIG is ${summary}.` : 'FIG’s weights are in line with the Dow’s.'} tight>
-      <div className="ui-table-wrap">
-        <table className="ui-table alloc-dow">
-          <caption className="ui-sr-only">FIG’s weight in each sector, the Dow Jones’s weight, and the difference in percentage points</caption>
-          <thead>
-            <tr>
-              <th>Sector<span className="cell-sub show-sm">FIG vs. Dow</span></th>
-              <th className="num hide-sm">FIG</th>
-              <th className="num hide-sm">Dow Jones</th>
-              <th className="alloc-diff" aria-hidden><span>Underweight</span><span>Overweight</span></th>
-              <th className="num">Difference</th>
-            </tr>
-          </thead>
-          <tbody>
-            {rows.map(r => (
-              <tr key={r.sector}>
-                <th scope="row">
-                  {r.sector}
-                  <span className="cell-sub show-sm">{r.fig.toFixed(1)}% vs. {r.dow.toFixed(1)}%</span>
-                </th>
-                <td className="num hide-sm">{r.fig.toFixed(1)}%</td>
-                <td className="num hide-sm">{r.dow.toFixed(1)}%</td>
-                <td className="alloc-diff" aria-hidden>
-                  {r.diff !== 0 && (
-                    <span className={r.diff > 0 ? 'over' : 'under'} style={{ width: `${(Math.abs(r.diff) / max) * 50}%`, background: r.diff > 0 ? OVERWEIGHT_COLOR : UNDERWEIGHT_COLOR }} />
-                  )}
-                </td>
-                <td className="num">
-                  <strong>{points(r.diff)} pts</strong>
-                  <span className="cell-sub">{r.stance}</span>
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
+    <Card
+      title={`FIG vs. the ${INDEX_NAME}`}
+      description={`Most overweight in ${over.sector} (${points(over.diff)} points), most underweight in ${under.sector} (${points(under.diff)}).`}
+    >
+      <div className="chart-legend">
+        <span><i style={{ background: VIZ.series, height: 12 }} />FIG</span>
+        <span><i style={{ background: VIZ.ink }} />{INDEX_NAME}</span>
       </div>
-      <div className="alloc-foot">
-        <p>
-          The Dow is 30 large companies, and a higher share price means a bigger weight. It holds no bonds, real estate, funds or cash,
-          so FIG is overweight in anything it has there.
-        </p>
-        <details>
-          <summary>Which sector each Dow company counts under</summary>
-          <dl>
-            {[...rows].filter(r => r.dow > 0).sort((a, b) => b.dow - a.dow).map(r => (
-              <div key={r.sector}>
-                <dt>{r.sector} <span>{r.dow.toFixed(1)}%</span></dt>
-                <dd>{dow.filter(s => s.sector === r.sector).map(s => `${s.name} ${percent(s.weight)}`).join(', ')}</dd>
-              </div>
+      <div className="alloc" onMouseLeave={() => setHover(null)}>
+        <ul className="alloc-cols" aria-label={`FIG’s weight in each sector, the ${INDEX_NAME}’s, and the difference in points`}>
+          <li className="alloc-heads">
+            {(Object.keys(NUMBERS) as (keyof typeof NUMBERS)[]).map(key => (
+              <button key={key} type="button" className={`ui-sort${sort?.key === key ? ' on' : ''}`} title={`Sort by ${NUMBERS[key]}`} onClick={() => toggle(key, true)}>
+                {NUMBERS[key]}{sort?.key === key && (sort.asc ? <ArrowUp size={12} aria-hidden /> : <ArrowDown size={12} aria-hidden />)}
+              </button>
             ))}
-          </dl>
-        </details>
+          </li>
+          {sorted(rows, sort, (r, key) => r[key]).map(r => (
+            <li
+              key={r.sector}
+              tabIndex={0}
+              className={`alloc-row${hover && hover.sector !== r.sector ? ' faded' : ''}`}
+              onMouseMove={e => setHover({ sector: r.sector, ...at(e) })}
+              onFocus={e => setHover({ sector: r.sector, x: e.currentTarget.offsetLeft, y: e.currentTarget.offsetTop + 40 })}
+              onBlur={() => setHover(h => (h?.sector === r.sector ? null : h))}
+            >
+              <span className="alloc-plot" style={{ '--fig': r.fig / tallest, '--index': r.index / tallest } as CSSProperties} aria-hidden>
+                <span style={{ background: VIZ.series }} />
+                <span style={{ background: VIZ.ink }} />
+              </span>
+              {/* Soft hyphens let the two longest names break in a narrow column. */}
+              <span className="alloc-name">{r.sector.replace('Communication', 'Communi\u00adcation').replace('Discretionary', 'Discre\u00adtionary')}</span>
+              <strong>{r.fig.toFixed(1)}%</strong>
+              <span className="alloc-number">{r.index.toFixed(1)}%</span>
+              <span className="alloc-number">{points(r.diff)}</span>
+            </li>
+          ))}
+        </ul>
+        {hover && shown && <SectorDetails row={shown} hover={hover} />}
       </div>
+      <p className="ui-hint" style={{ marginTop: 16 }}>
+        Counted the way Fidelity does: stocks and funds only, no bonds or cash, and by standard sector. Amazon, Alphabet and Meta aren’t
+        technology here, so these numbers differ from the FIG sectors below. The index’s weights come from a fund that follows it and can be a point away from Fidelity’s.
+        {missing.length > 0 && ` Left out, because the sector didn’t load: ${missing.join(', ')}.`}
+      </p>
     </Card>
+  )
+}
+
+/** The box beside the pointer: weights, dollars and what's in the sector. */
+function SectorDetails({ row: r, hover }: { row: SectorWeight; hover: { x: number; y: number } }) {
+  const more = r.tickers.length - 6
+  return (
+    <div className="heatmap-tip alloc-tip" style={{ left: `clamp(0px, ${Math.round(hover.x + 14)}px, calc(100% - 228px))`, top: Math.round(hover.y + 16) }}>
+      <div className="heatmap-tip-head"><strong>{r.sector}</strong></div>
+      <dl>
+        <div><dt>FIG</dt><dd>{r.fig.toFixed(1)}% ({money(r.value)})</dd></div>
+        <div><dt>Index</dt><dd>{r.index.toFixed(1)}%</dd></div>
+        <div><dt>Difference</dt><dd>{points(r.diff)} pts ({r.extra < 0 ? '−' : '+'}{money(Math.abs(r.extra))})</dd></div>
+      </dl>
+      {r.tickers.length > 0 && <p className="heatmap-tip-note">{r.tickers.slice(0, 6).join(', ')}{more > 0 ? ` and ${more} more` : ''}</p>}
+    </div>
   )
 }

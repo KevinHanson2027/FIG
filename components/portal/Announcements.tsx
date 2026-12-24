@@ -1,6 +1,6 @@
 'use client'
 import { useState } from 'react'
-import { Megaphone, Pin, Plus, Trash2 } from 'lucide-react'
+import { Pin, Plus, Trash2 } from 'lucide-react'
 import { createClient } from '@/lib/supabase/client'
 import type { Audience } from '@/lib/types'
 import type { AudienceOption } from '@/lib/audience'
@@ -48,7 +48,7 @@ export function Announcements({ items, postOptions, viewerId, isAdmin }: {
   return (
     <section className="ui-card">
       <div className="ui-card-head">
-        <h2><Megaphone size={18} /> Announcements</h2>
+        <h2>Announcements</h2>
         {postOptions.length > 0 && (
           <button type="button" className="ui-btn ui-btn-secondary ui-btn-sm" onClick={() => setOpen(true)}>
             <Plus size={16} /> Post

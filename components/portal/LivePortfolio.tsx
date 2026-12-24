@@ -7,7 +7,7 @@
 import { createContext, useContext, useEffect, useMemo, useRef } from 'react'
 import { useRouter } from 'next/navigation'
 import { marketHours, todayET } from '@/lib/format'
-import { buildPortfolio, type Portfolio, type PortfolioSeed } from '@/lib/portfolio'
+import { buildPortfolio, type Portfolio, type PortfolioSeed, type SpyReturns } from '@/lib/portfolio'
 import { useLiveQuotes, useLiveVersion } from './live-quotes'
 
 const PortfolioContext = createContext<Portfolio | null>(null)
@@ -30,6 +30,18 @@ export function usePortfolio(): Portfolio {
 /** The live portfolio if there is a <LivePortfolio> around, else null. */
 export function useMaybePortfolio(): Portfolio | null {
   return useContext(PortfolioContext)
+}
+
+const SPY = ['SPY']
+
+/** What the same money would have returned in the S&P 500 by now, by holding id. */
+export function useSpyReturns(spy: SpyReturns | null | undefined): Record<string, number> {
+  const now = useLiveQuotes(spy ? SPY : [], spy?.quotes).SPY?.price
+  return useMemo(() => {
+    if (!spy) return {}
+    const since = now ? now / spy.price : 1
+    return Object.fromEntries(Object.entries(spy.returns).map(([id, r]) => [id, (1 + r) * since - 1]))
+  }, [spy, now])
 }
 
 /** A page left open overnight reloads its data once, when the next session's

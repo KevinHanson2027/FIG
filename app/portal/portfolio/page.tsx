@@ -1,29 +1,28 @@
 import { Suspense } from 'react'
 import Link from 'next/link'
-import { ChartLine, Newspaper, PieChart } from 'lucide-react'
+import { redirect } from 'next/navigation'
+import { ChartLine } from 'lucide-react'
 import { requireMember } from '@/lib/auth'
 import { PORTFOLIO_EDITORS } from '@/lib/roles'
 import { createClient } from '@/lib/supabase/server'
 import { getSectors, getSettings } from '@/lib/data'
-import { loadClosedTrades, loadPortfolio, sinceFirstBuy } from '@/lib/holdings'
+import { loadClosedTrades, loadPortfolio, sameMoneyInSpy } from '@/lib/holdings'
 import { withoutSale, type SoldHolding } from '@/lib/closed'
-import { loadDow } from '@/lib/dow'
-import { getCalendar } from '@/lib/calendar'
+import { loadSectorMixes } from '@/lib/benchmark'
+import { getNews, getQuotes } from '@/lib/market'
 import { day, priceTime, stamp, todayET } from '@/lib/format'
 import type { FidelitySync, Holding, Snapshot } from '@/lib/types'
-import { Card, EmptyState, Notice, PageHeader } from '@/components/portal/ui'
-import { LineChart } from '@/components/portal/charts'
-import { VIZ } from '@/lib/viz'
-import { AllocationCharts, DowComparison } from '@/components/portal/Allocation'
+import { Card, Notice, PageHeader } from '@/components/portal/ui'
+import { AllocationCharts, IndexComparison } from '@/components/portal/Allocation'
 import { LiveHoldings } from '@/components/portal/HoldingsTable'
 import { ClosedPositions } from '@/components/portal/ClosedPositions'
 import { HoldingsImportButton } from '@/components/portal/HoldingsImportButton'
 import { LivePortfolioHeatmap } from '@/components/portal/PortfolioHeatmap'
-import { PortfolioCalendar, monthGrid } from '@/components/portal/PortfolioCalendar'
+import { MoversCard } from '@/components/portal/MoversCard'
+import { NewsFeed } from '@/components/portal/NewsFeed'
+import { PerformanceCard, type DayValue } from '@/components/portal/PerformanceCard'
 import { PortfolioSnapshot, SnapshotSkeleton } from '@/components/portal/PortfolioSnapshot'
 import { AllocationBars } from '@/components/portal/SnapshotCard'
-import { ALL_SECTORS, PortfolioNews, newsOptions } from '@/components/portal/PortfolioNews'
-import { SelectNav } from '@/components/portal/SelectNav'
 import { PortfolioTabs } from '@/components/portal/SectionTabs'
 import { LivePrices } from '@/components/portal/LivePrices'
 import { LivePortfolio } from '@/components/portal/LivePortfolio'
@@ -42,12 +41,12 @@ function syncInfo(sync: FidelitySync | null) {
   }
 }
 
-const TABS = ['overview', 'holdings', 'allocation', 'closed', 'heatmap', 'calendar'] as const
+const TABS = ['overview', 'holdings', 'allocation', 'closed', 'heatmap'] as const
 type Tab = (typeof TABS)[number]
-const DAY = 86_400_000
 
-export default async function PortfolioPage({ searchParams }: { searchParams: { news?: string; tab?: string; month?: string } }) {
-  const { member, access } = await requireMember()
+export default async function PortfolioPage({ searchParams }: { searchParams: { tab?: string } }) {
+  if (searchParams.tab === 'calendar') redirect('/portal#calendar') // it moved to the Dashboard
+  const { access } = await requireMember()
   const tab: Tab = TABS.includes(searchParams.tab as Tab) ? (searchParams.tab as Tab) : 'overview'
   const [{ portfolio, seed, sync: lastSync }, sectors] = await Promise.all([loadPortfolio(), getSectors()])
   const investment = sectors.filter(s => s.kind === 'investment').map(s => s.name)
@@ -59,11 +58,12 @@ export default async function PortfolioPage({ searchParams }: { searchParams: { 
         title="Portfolio"
         description={
           <>
-            {sync ? `Shares and cost basis from Fidelity, ${sync.label}.` : "FIG's holdings with live prices."}
-            {tab !== 'calendar' && tab !== 'closed' && <>{' '}<LivePrices quotedAt={portfolio.quotedAt} asOf={priceTime(portfolio.quotedAt)} /></>}
+            {tab !== 'closed' && <LivePrices quotedAt={portfolio.quotedAt} asOf={priceTime(portfolio.quotedAt)} />}
             {(sync || canImport) && (
               <span className={`last-upload${sync?.stale ? ' holdings-stale' : ''}`}>
-                {sync ? `Last Fidelity upload: ${sync.uploaded}` : 'No Fidelity file uploaded yet'}
+                {sync
+                  ? <>Shares and cost from Fidelity, {sync.label}{sync.stale && ' (over a month old)'}. Uploaded {sync.uploaded}.</>
+                  : 'No Fidelity file uploaded yet'}
               </span>
             )}
           </>
@@ -80,12 +80,12 @@ export default async function PortfolioPage({ searchParams }: { searchParams: { 
   )
 
   if (tab === 'holdings') {
-    const spySince = await sinceFirstBuy(portfolio.positions)
+    const spy = await sameMoneyInSpy(portfolio.positions)
     return (
       <LivePortfolio seed={seed}>
         {header}
         {portfolio.missingShares > 0 && (
-          <div style={{ marginBottom: 20 }}>
+          <div style={{ marginBottom: 24 }}>
             <Notice tone="warn">
               <strong>{portfolio.missingShares} of {portfolio.positions.length} holdings have no share count</strong>, so values and weights are incomplete.
               {canImport ? ' Use Update from Fidelity to fill them all in at once.' : ` The ${PORTFOLIO_EDITORS} can update them from Fidelity.`}
@@ -97,9 +97,8 @@ export default async function PortfolioPage({ searchParams }: { searchParams: { 
           editableSectors={access.pmSectors}
           sectorOptions={investment}
           canManageAll={access.isAdmin || access.isPpgManager}
-          sync={sync}
           canImport={canImport}
-          spySince={spySince}
+          spy={spy}
         />
       </LivePortfolio>
     )
@@ -110,10 +109,8 @@ export default async function PortfolioPage({ searchParams }: { searchParams: { 
       <LivePortfolio seed={seed}>
         {header}
         <div className="ui-stack">
+          <Suspense fallback={<Loading height={520} />}><IndexSection holdings={seed.holdings} /></Suspense>
           <AllocationCharts sectors={investment} />
-          <Suspense fallback={<div className="ui-skeleton" style={{ height: 480, borderRadius: 8 }} />}>
-            <DowSection holdings={seed.holdings} sectors={investment} />
-          </Suspense>
         </div>
       </LivePortfolio>
     )
@@ -156,44 +153,19 @@ export default async function PortfolioPage({ searchParams }: { searchParams: { 
     )
   }
 
-  if (tab === 'calendar') {
-    const today = todayET()
-    const month = /^\d{4}-(0[1-9]|1[0-2])$/.test(searchParams.month ?? '') ? searchParams.month! : today.slice(0, 7)
-    const grid = monthGrid(month)
-    const horizon = new Date(Date.parse(`${today}T00:00:00Z`) + 21 * DAY).toISOString().slice(0, 10)
-    const settings = await getSettings()
-    const notes = settings.portfolio.events ?? []
-    const watch = settings.portfolio.watch ?? []
-    const events = await getCalendar({
-      from: grid.start < today ? grid.start : today,
-      to: grid.end > horizon ? grid.end : horizon,
-      tickers: [...portfolio.positions.map(p => p.ticker).filter((t): t is string => Boolean(t)), ...watch],
-      notes,
-    })
-    return (
-      <>
-        {header}
-        <PortfolioCalendar month={month} events={events} today={today} canEdit={access.canManagePpg} notes={notes} watch={watch} />
-      </>
-    )
-  }
-
   const supabase = await createClient()
   const [{ data: snapshotRows }, settings] = await Promise.all([
     supabase.from('portfolio_snapshots').select('*').order('snapshot_date'),
     getSettings(),
   ])
   const snapshots = (snapshotRows ?? []) as Snapshot[]
-  const newsSector = searchParams.news && investment.includes(searchParams.news) ? searchParams.news
-    : searchParams.news === ALL_SECTORS ? ALL_SECTORS
-    : investment.includes(member.sector) ? member.sector : ALL_SECTORS
 
   return (
     <LivePortfolio seed={seed}>
       {header}
 
       {portfolio.missingShares > 0 && canImport && (
-        <div style={{ marginBottom: 20 }}>
+        <div style={{ marginBottom: 24 }}>
           <Notice tone="warn">
             {portfolio.missingShares} holdings have no share count yet. Use Update from Fidelity above so values and the performance chart work.
           </Notice>
@@ -204,51 +176,45 @@ export default async function PortfolioPage({ searchParams }: { searchParams: { 
         <PortfolioSnapshot snapshots={snapshots} settings={settings.portfolio} canEdit={access.canManagePpg} />
       </Suspense>
 
-      <div className="ui-grid ui-grid-main" style={{ marginBottom: 20 }}>
-        <Card title={<><ChartLine size={18} /> Performance</>} description={snapshots.length >= 2 ? 'Daily portfolio value vs. the S&P 500, both indexed to 100.' : undefined}>
-          {snapshots.length >= 2 ? (
-            <>
-              <LineChart
-                label="FIG portfolio value versus S&P 500, indexed to 100"
-                dates={snapshots.map(s => s.snapshot_date)}
-                series={[
-                  { name: 'S&P 500 (SPY)', color: VIZ.context, values: indexSeries(snapshots.map(s => s.benchmark_close)) },
-                  { name: 'FIG portfolio', color: VIZ.series, emphasis: true, values: indexSeries(snapshots.map(s => s.total_value)) },
-                ]}
-              />
-              <p className="ui-hint" style={{ marginTop: 8 }}>Recorded every weekday evening, so donations in or out show up as moves.</p>
-            </>
-          ) : (
-            <EmptyState icon={<ChartLine size={20} />} title="Performance history is building">
-              FIG&apos;s total value is recorded every weekday evening{portfolio.hasValues ? '' : ' once share counts are entered'}. The chart appears after a couple of days.
-            </EmptyState>
-          )}
-        </Card>
-        <Card title={<><PieChart size={18} /> Allocation</>} description={portfolio.hasValues ? 'Share of total value by sector' : 'Number of holdings by sector'}
-          actions={portfolio.hasValues ? <Link href="/portal/portfolio?tab=allocation" className="ui-link ui-small">See more</Link> : undefined}>
-          <AllocationBars />
-        </Card>
+      <div className="ui-stack">
+        <div className="ui-grid ui-grid-main">
+          <Suspense fallback={<Loading height={420} />}><Performance snapshots={snapshots} /></Suspense>
+          <Card title="Allocation" description={portfolio.hasValues ? 'Share of total value by sector' : 'Number of holdings by sector'}
+            actions={portfolio.hasValues ? <Link href="/portal/portfolio?tab=allocation" className="ui-link ui-small">See more</Link> : undefined}>
+            <AllocationBars />
+          </Card>
+        </div>
+        <div className="ui-grid ui-grid-2" style={{ alignItems: 'start' }}>
+          <MoversCard />
+          <Suspense fallback={<Loading height={640} />}><HoldingsNews sectors={investment} /></Suspense>
+        </div>
       </div>
-
-      <Card
-        title={<><Newspaper size={18} /> News</>}
-        actions={<SelectNav param="news" value={newsSector} label="News for sector" options={newsOptions(investment)} />}
-        tight
-      >
-        <Suspense key={newsSector} fallback={<div className="ui-skeleton" style={{ height: 240, margin: 20 }} />}>
-          <PortfolioNews sector={newsSector} />
-        </Suspense>
-      </Card>
     </LivePortfolio>
   )
 }
 
-/** The Dow takes a moment longer to load than the holdings, so it streams in after the charts. */
-async function DowSection({ holdings, sectors }: { holdings: Holding[]; sectors: string[] }) {
-  return <DowComparison dow={await loadDow(holdings, sectors)} sectors={sectors} />
+const Loading = ({ height }: { height: number }) => <div className="ui-skeleton" style={{ height }} />
+
+/** The sectors come from Yahoo, so this can arrive a moment after the holdings. */
+async function IndexSection({ holdings }: { holdings: Holding[] }) {
+  return <IndexComparison {...await loadSectorMixes(holdings)} />
 }
 
-function indexSeries(values: (number | null)[]) {
-  const base = values.find(v => v !== null && v > 0)
-  return values.map(v => (v !== null && base ? (v / base) * 100 : null))
+async function Performance({ snapshots }: { snapshots: Snapshot[] }) {
+  const history: DayValue[] = snapshots.map(s => ({
+    date: s.snapshot_date, fund: Number(s.total_value), spy: s.benchmark_close === null ? null : Number(s.benchmark_close),
+  }))
+  return <PerformanceCard history={history} quotes={await getQuotes(['SPY'])} />
+}
+
+/** Headlines about every stock FIG owns, with a button for each sector. */
+async function HoldingsNews({ sectors }: { sectors: string[] }) {
+  const { portfolio } = await loadPortfolio()
+  const held = portfolio.positions.filter(p => p.ticker).map(p => ({ symbol: p.ticker!.trim().toUpperCase(), name: p.name, sector: p.sector ?? '' }))
+  const sectorOf = new Map(held.map(h => [h.symbol, h.sector]))
+  const items = await getNews(held.map(h => h.symbol), 120, Object.fromEntries(held.map(h => [h.symbol, h.name])), 3)
+  return (
+    <NewsFeed title="Holdings news" topics={sectors.map(s => ({ id: s, label: s }))} empty="No recent headlines about these holdings" first={6}
+      items={items.map(n => ({ ...n, tags: [sectorOf.get(n.symbol ?? '') ?? ''] }))} />
+  )
 }

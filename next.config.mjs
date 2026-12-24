@@ -20,7 +20,7 @@ const nextConfig = {
     return [
       { source: '/hub', destination: '/portal', permanent: false },
       { source: '/hub/resources', destination: '/portal/resources', permanent: false },
-      { source: '/hub/tools', destination: '/portal/tools', permanent: false },
+      { source: '/hub/tools', destination: '/portal', permanent: false },
       { source: '/admin', destination: '/portal/admin', permanent: false },
       { source: '/admin/members', destination: '/portal/admin/members', permanent: false },
       { source: '/admin/users', destination: '/portal/admin/members', permanent: false },
@@ -28,6 +28,9 @@ const nextConfig = {
       { source: '/admin/resources', destination: '/portal/resources', permanent: false },
       { source: '/admin/announcements', destination: '/portal', permanent: false },
       { source: '/portal/admin/transition', destination: '/portal/admin/settings', permanent: false },
+      // Markets moved to the Dashboard, the password to My Profile.
+      { source: '/portal/tools', destination: '/portal', permanent: false },
+      { source: '/portal/account', destination: '/portal/profile#password', permanent: false },
     ]
   },
 

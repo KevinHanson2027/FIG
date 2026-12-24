@@ -1,6 +1,7 @@
-// Portfolio → Allocation: how the fund is split between sectors, and how that
-// compares with the Dow Jones. Plain math, used on the server and in the browser.
-import { PORTFOLIO_LEVEL, type Portfolio } from '@/lib/portfolio'
+// Portfolio → Allocation: how the fund is split between sectors, and how its
+// stocks compare with the Dow Jones U.S. Total Market Index. Plain math, used on
+// the server and in the browser.
+import { PORTFOLIO_LEVEL, type Portfolio, type Position } from '@/lib/portfolio'
 import { CASH_COLOR, OTHER_COLOR, SECTOR_COLORS, type SliceColor } from '@/lib/viz'
 
 export const CASH = 'Cash'
@@ -35,39 +36,45 @@ export function allocation(portfolio: Portfolio, sectors: string[]): Slice[] {
   return slices
 }
 
-/** One company in the Dow: its share of the index and the FIG sector it counts under. */
-export type DowStock = { symbol: string; name: string; sector: string; weight: number }
+/** Shares of one by standard sector: { Energy: 0.04, … }. */
+export type SectorMix = Record<string, number>
 
-export type Stance = 'Overweight' | 'Underweight' | 'In line'
-
-/** Weights and their difference in percentage points, to one decimal (40.9). */
-export type Comparison = { sector: string; fig: number; dow: number; diff: number; stance: Stance }
-
-/** Differences smaller than this many points count as "In line". */
-export const IN_LINE = 0.5
+/** One sector's weight in FIG's stocks and in the index, in percent to one decimal (33.0). */
+export type SectorWeight = {
+  sector: string
+  fig: number
+  index: number
+  /** In percentage points: above zero FIG is overweight, below it underweight. */
+  diff: number
+  /** FIG's dollars there, and how many more (or fewer) that is than at the index's weight. */
+  value: number
+  extra: number
+  /** The stocks and funds in it, largest first. */
+  tickers: string[]
+}
 
 const tenths = (points: number) => Math.round(points * 10) / 10
 
-/** Each sector's weight in the fund against its weight in the Dow, from most overweight to most underweight. */
-export function compareWithDow(slices: Slice[], dow: DowStock[]): Comparison[] {
-  const index = new Map<string, number>()
-  for (const s of dow) index.set(s.sector, (index.get(s.sector) ?? 0) + s.weight)
-  const fund = new Map(slices.map(s => [s.name, s.weight]))
-  return [...new Set([...fund.keys(), ...index.keys()])].map(sector => {
-    const fig = tenths((fund.get(sector) ?? 0) * 100)
-    const weight = tenths((index.get(sector) ?? 0) * 100)
+/** FIG's stocks and funds by standard sector beside the index, counted the way
+ *  Fidelity does: bonds and cash stay out, and a fund is split by what it holds.
+ *  `mixes` has the sectors of each holding by ticker (lib/benchmark.ts). Those
+ *  without one are left out and named in `missing`. */
+export function compareWithIndex(positions: Position[], mixes: Record<string, SectorMix>, index: SectorMix) {
+  const parts: { sector: string; ticker: string; value: number }[] = []
+  const missing: string[] = []
+  for (const p of positions) {
+    if (p.asset_type === 'bond' || !p.value) continue
+    const ticker = p.ticker?.trim().toUpperCase() ?? ''
+    if (!mixes[ticker]) { missing.push(ticker || p.name); continue }
+    for (const [sector, share] of Object.entries(mixes[ticker])) parts.push({ sector, ticker, value: p.value * share })
+  }
+  const total = parts.reduce((sum, x) => sum + x.value, 0)
+  const rows = [...new Set([...Object.keys(index), ...parts.map(x => x.sector)])].map((sector): SectorWeight => {
+    const mine = parts.filter(x => x.sector === sector).sort((a, b) => b.value - a.value)
+    const value = mine.reduce((sum, x) => sum + x.value, 0)
+    const fig = tenths(total ? (value / total) * 100 : 0), weight = tenths((index[sector] ?? 0) * 100)
     // Taken from the rounded weights, so it's what a reader gets by subtracting them.
-    const diff = tenths(fig - weight)
-    const stance: Stance = diff >= IN_LINE ? 'Overweight' : diff <= -IN_LINE ? 'Underweight' : 'In line'
-    return { sector, fig, dow: weight, diff, stance }
-  }).sort((a, b) => b.diff - a.diff || b.fig - a.fig)
-}
-
-/** Weights in an index that goes by share price, like the Dow: each price over
- *  the sum of them all. Null if one is missing, because that would skew the rest. */
-export function priceWeights(symbols: string[], price: (symbol: string) => number | null | undefined): Record<string, number> | null {
-  const prices = symbols.map(price)
-  if (!prices.length || prices.some(p => !p || !Number.isFinite(p) || p < 0)) return null
-  const total = prices.reduce<number>((sum, p) => sum + p!, 0)
-  return Object.fromEntries(symbols.map((s, i) => [s, prices[i]! / total]))
+    return { sector, fig, index: weight, diff: tenths(fig - weight), value, extra: value - (index[sector] ?? 0) * total, tickers: mine.map(x => x.ticker) }
+  })
+  return { rows, total, missing }
 }

@@ -4,7 +4,7 @@ import { Archive, ArchiveRestore, KeyRound, Pencil, Plus, RotateCcw, Search, Shi
 import { createClient } from '@/lib/supabase/client'
 import { isRoleArchived, withSaved } from '@/lib/archive'
 import { ROLES } from '@/lib/roles'
-import { pct } from '@/lib/format'
+import { pct, todayET, upcomingTerms } from '@/lib/format'
 import type { Member, MemberStatus, Role, RoleGrant, SectorKind } from '@/lib/types'
 import { Avatar } from '@/components/portal/Avatar'
 import { ImageUpload } from '@/components/portal/ImageUpload'
@@ -16,7 +16,15 @@ import { LinkResults } from '@/components/portal/LinkResults'
 import { addMembers, approveMembers, sendSignInLink, sendSignInLinks, type BulkLinkResult, type NewMember } from '../actions'
 import { useResetPassword } from '../ResetPassword'
 
-export type AdminRow = { member: Member; roles: RoleGrant[]; attendance: number | null }
+export type AdminRow = {
+  member: Member
+  roles: RoleGrant[]
+  attendance: number | null
+  /** The semester they're studying abroad, or empty. */
+  abroad: string
+  /** They'd like a leadership role. */
+  leader: boolean
+}
 type SectorInfo = { name: string; slug: string; kind: SectorKind }
 
 // Archived roles aren't listed, and saving a member's roles leaves the ones they hold as they are.
@@ -251,16 +259,24 @@ function EditMember({ row, sectors, onClose }: { row: AdminRow; sectors: SectorI
   const [f, setF] = useState({
     name: m.name, email: m.email ?? '', title: m.title ?? '', sector: m.sector, class_year: m.class_year ? String(m.class_year) : '',
     linkedin_url: m.linkedin_url ?? '', bio: m.bio ?? '', headshot_url: m.headshot_url ?? '', is_public: m.is_public, sort_order: String(m.sort_order ?? 0),
+    abroad: row.abroad, leader: row.leader,
   })
   const { run, pending } = useMutation()
 
   async function save(e: React.FormEvent) {
     e.preventDefault()
-    const ok = await run(async () => must(await createClient().from('members_directory').update({
-      name: f.name.trim(), email: f.email.trim().toLowerCase() || null, title: f.title.trim() || null, sector: f.sector,
-      class_year: f.class_year ? Number(f.class_year) : null, linkedin_url: f.linkedin_url.trim() || null, bio: f.bio.trim() || null,
-      headshot_url: f.headshot_url || null, is_public: f.is_public, sort_order: Number(f.sort_order) || 0,
-    }).eq('id', m.id)), { success: 'Profile saved' })
+    const ok = await run(async () => {
+      const supabase = createClient()
+      must(await supabase.from('members_directory').update({
+        name: f.name.trim(), email: f.email.trim().toLowerCase() || null, title: f.title.trim() || null, sector: f.sector,
+        class_year: f.class_year ? Number(f.class_year) : null, linkedin_url: f.linkedin_url.trim() || null, bio: f.bio.trim() || null,
+        headshot_url: f.headshot_url || null, is_public: f.is_public, sort_order: Number(f.sort_order) || 0,
+      }).eq('id', m.id))
+      if (f.abroad !== row.abroad || f.leader !== row.leader) {
+        must(await supabase.from('member_internal').upsert({ member_id: m.id, abroad_term: f.abroad || null, leadership_interest: f.leader }, { onConflict: 'member_id' }))
+      }
+      return true
+    }, { success: 'Profile saved' })
     if (ok) onClose()
   }
 
@@ -287,10 +303,18 @@ function EditMember({ row, sectors, onClose }: { row: AdminRow; sectors: SectorI
           </div>
           <div className="ui-field"><label htmlFor="em-year">Graduation year</label><input id="em-year" className="ui-input" inputMode="numeric" value={f.class_year} onChange={set('class_year')} /></div>
           <div className="ui-field"><label htmlFor="em-order">Order in their sector</label><input id="em-order" className="ui-input" type="number" value={f.sort_order} onChange={set('sort_order')} /><span className="ui-hint">Lower numbers show first (PMs usually 0).</span></div>
-          <div className="ui-field span-2"><label htmlFor="em-li">LinkedIn</label><input id="em-li" className="ui-input" value={f.linkedin_url} onChange={set('linkedin_url')} /></div>
+          <div className="ui-field"><label htmlFor="em-li">LinkedIn</label><input id="em-li" className="ui-input" value={f.linkedin_url} onChange={set('linkedin_url')} /></div>
+          <div className="ui-field">
+            <label htmlFor="em-abroad">Studying abroad</label>
+            <select id="em-abroad" className="ui-select" value={f.abroad} onChange={set('abroad')}>
+              <option value="">No</option>
+              {withSaved(upcomingTerms(todayET()), row.abroad).map(t => <option key={t}>{t}</option>)}
+            </select>
+          </div>
           <div className="ui-field span-2"><label htmlFor="em-bio">Bio</label><textarea id="em-bio" className="ui-textarea" rows={6} value={f.bio} onChange={set('bio')} /></div>
         </div>
         <label className="ui-check"><input type="checkbox" checked={f.is_public} onChange={e => setF(x => ({ ...x, is_public: e.target.checked }))} /> Show on the public website</label>
+        <label className="ui-check"><input type="checkbox" checked={f.leader} onChange={e => setF(x => ({ ...x, leader: e.target.checked }))} /> Interested in a leadership role</label>
       </form>
     </Modal>
   )

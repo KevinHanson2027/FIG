@@ -31,8 +31,3 @@ export const SECTOR_COLORS: SliceColor[] = [
 /** Funds held for the whole portfolio, and any ninth sector. */
 export const OTHER_COLOR: SliceColor = { fill: '#27272a', ink: '#ffffff' }
 export const CASH_COLOR: SliceColor = { fill: '#d4d4d8', ink: '#0b0b0b' }
-
-/** Above and below a benchmark's weight. Green and red are only for gains and
- *  losses, and neither of these is a sector's color. */
-export const OVERWEIGHT_COLOR = '#334e68'
-export const UNDERWEIGHT_COLOR = '#c2620a'

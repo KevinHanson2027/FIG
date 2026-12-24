@@ -86,7 +86,7 @@ const COPY: Record<Purpose, { heading: string; body: string; button: string }> =
 /** Email the sign-in link if SMTP is set up; otherwise return it so a
  *  co-president can share it (copy, or open their own email app).
  *  The link signs the member in; anyone who hasn't finished setup lands in
- *  onboarding, everyone else on the portal home page. */
+ *  onboarding, everyone else on the Dashboard. */
 export async function deliverSignInLink(member: { name: string; email: string; onboarded_at?: string | null }, purpose?: Purpose): Promise<LinkDelivery> {
   const next = member.onboarded_at ? '/portal' : '/portal/welcome'
   const { url } = await createSignInLink(member.email, next)
