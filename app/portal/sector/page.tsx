@@ -5,6 +5,8 @@ import { createClient } from '@/lib/supabase/server'
 import { getSectors, getSettings } from '@/lib/data'
 import { summarize } from '@/lib/attendance'
 import { audienceOptions } from '@/lib/audience'
+import { isAudienceArchived } from '@/lib/archive'
+import { TASK_TEAMS } from '@/lib/tasks'
 import { dateTime, dueLabel, pct, todayET } from '@/lib/format'
 import type { Announcement, Attendance, Meeting, Task } from '@/lib/types'
 import { PageHeader, Stat } from '@/components/portal/ui'
@@ -26,11 +28,11 @@ export default async function SectorWorkspace() {
   const today = todayET()
 
   const [tasksRes, interviewsRes, meetingsRes, attendanceRes, announcementsRes, toReview] = await Promise.all([
-    supabase.from('tasks').select('*').eq('assigned_to', member.id).neq('status', 'done').order('due_date', { ascending: true, nullsFirst: false }),
+    supabase.from('tasks').select('*').eq('assigned_to', member.id).in('team', TASK_TEAMS).neq('status', 'done').order('due_date', { ascending: true, nullsFirst: false }),
     supabase.from('interviews').select('id, scheduled_at, candidate:candidates(name)').eq('interviewer_id', member.id).eq('status', 'scheduled').order('scheduled_at'),
     supabase.from('meetings').select('*').gte('meeting_date', settings.term.starts_on).order('meeting_date', { ascending: false }),
     supabase.from('attendance').select('*').eq('member_id', member.id),
-    supabase.from('announcements').select('*, author:members_directory(name)').order('pinned', { ascending: false }).order('created_at', { ascending: false }).limit(6),
+    supabase.from('announcements').select('*, author:members_directory(name)').order('pinned', { ascending: false }).order('created_at', { ascending: false }).limit(20),
     access.pmSectors.length
       ? supabase.from('tasks').select('id', { count: 'exact', head: true }).eq('team', 'sector').in('sector', access.pmSectors).eq('status', 'submitted')
       : Promise.resolve({ count: 0 }),
@@ -40,6 +42,7 @@ export default async function SectorWorkspace() {
   const interviews = (interviewsRes.data ?? []) as unknown as { id: string; scheduled_at: string | null; candidate: { name: string } | null }[]
   const attendance = summarize((meetingsRes.data ?? []) as Meeting[], (attendanceRes.data ?? []) as Attendance[], member, { inPpg: access.hasPpg, since: settings.term.starts_on, today })
   const announcements = ((announcementsRes.data ?? []) as (Announcement & { author: { name: string } | null })[])
+    .filter(a => !isAudienceArchived(a)).slice(0, 6)
     .map(a => ({ ...a, author: a.author?.name ?? null }))
   const postOptions = audienceOptions(access, sectors.map(s => s.name))
 

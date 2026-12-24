@@ -1,6 +1,7 @@
 import 'server-only'
 import { cache } from 'react'
 import { createClient } from '@/lib/supabase/server'
+import { isTeamArchived } from '@/lib/archive'
 import { termFor, todayET } from '@/lib/format'
 import type { Sector, SettingsMap } from '@/lib/types'
 
@@ -26,14 +27,14 @@ const FALLBACK_SECTORS: Sector[] = ([
   ['Marketing', 'marketing', 'operations', null],
 ] as const).map(([name, slug, kind, benchmark], i) => ({ name, slug, kind, benchmark, sort_order: i, is_active: true }))
 
-/** Active sectors in display order. */
+/** Active sectors in display order, without archived teams (lib/archive.ts). */
 export const getSectors = cache(async (includeInactive = false): Promise<Sector[]> => {
   const supabase = await createClient()
   let query = supabase.from('sectors').select('*').order('sort_order').order('name')
   if (!includeInactive) query = query.eq('is_active', true)
   const { data, error } = await query
-  if (error || !data?.length) return FALLBACK_SECTORS
-  return data as Sector[]
+  const rows = error || !data?.length ? FALLBACK_SECTORS : (data as Sector[])
+  return rows.filter(s => !isTeamArchived(s.slug))
 })
 
 /** Settings the viewer can read, merged over defaults. The term always comes

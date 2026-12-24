@@ -3,7 +3,7 @@ import { useMemo, useState } from 'react'
 import { Check, ChevronDown, ChevronRight, ExternalLink, ListChecks, Plus, Trash2, Undo2 } from 'lucide-react'
 import { createClient } from '@/lib/supabase/client'
 import type { Task, TaskKind, TaskTeam } from '@/lib/types'
-import { TASK_KINDS, TASK_STATUS } from '@/lib/tasks'
+import { NEW_TASK_KINDS, TASK_KINDS, TASK_STATUS } from '@/lib/tasks'
 import { dueLabel, todayET } from '@/lib/format'
 import { Avatar } from './Avatar'
 import { Modal } from './Modal'
@@ -204,7 +204,7 @@ function AssignModal({ open, onClose, team, sector, members, tickers }: {
           <div className="ui-field">
             <label htmlFor="t-kind">Type</label>
             <select id="t-kind" className="ui-select" value={f.kind} onChange={e => setF(x => ({ ...x, kind: e.target.value as TaskKind }))}>
-              {(Object.keys(TASK_KINDS) as TaskKind[]).map(k => <option key={k} value={k}>{TASK_KINDS[k]}</option>)}
+              {NEW_TASK_KINDS.map(k => <option key={k} value={k}>{TASK_KINDS[k]}</option>)}
             </select>
           </div>
           <div className="ui-field">

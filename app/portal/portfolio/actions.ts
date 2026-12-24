@@ -2,6 +2,7 @@
 import { randomUUID } from 'node:crypto'
 import { revalidatePath } from 'next/cache'
 import { assertMember } from '@/lib/auth'
+import { PORTFOLIO_EDITORS } from '@/lib/roles'
 import { createClient } from '@/lib/supabase/server'
 import { getSectors, getSettings } from '@/lib/data'
 import { getSecurityInfo } from '@/lib/market'
@@ -45,7 +46,7 @@ function friendly(message: string) {
 
 async function prepare(input: Input) {
   const viewer = await assertMember()
-  if (!viewer.access.canManagePpg) throw new Error('Only co-presidents and the PPG manager can update holdings from Fidelity.')
+  if (!viewer.access.canManagePpg) throw new Error(`Only ${PORTFOLIO_EDITORS} can update holdings from Fidelity.`)
   const text = typeof input?.text === 'string' ? input.text : ''
   if (!text.trim()) throw new Error('That file is empty.')
   if (text.length > MAX_CHARS) throw new Error('That file is too large to be a Fidelity export.')

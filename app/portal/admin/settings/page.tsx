@@ -1,5 +1,6 @@
 import Link from 'next/link'
 import { CircleCheck, CircleX, Server } from 'lucide-react'
+import { isArchived } from '@/lib/archive'
 import { requireMember } from '@/lib/auth'
 import { createClient } from '@/lib/supabase/server'
 import { graduatedClass, stamp, todayET } from '@/lib/format'
@@ -11,6 +12,7 @@ import { getSectors, getSettings } from '@/lib/data'
 import { Card, NoAccess, PageHeader } from '@/components/portal/ui'
 import { GivingForm, GraduationCard, SectorsEditor, SignInCodeCard, SignupForm, type Senior } from './forms'
 import { AdminTabs } from '../AdminTabs'
+import PortfolioSettingsForm from '@/components/portal/PortfolioSettingsForm'
 
 export const metadata = { title: 'Settings' }
 
@@ -90,9 +92,13 @@ export default async function SettingsPage() {
           <SignupForm initial={settings.signup} emailReady={service && email} />
         </div>
         <SectorsEditor sectors={sectors} />
-        <div className="ui-grid ui-grid-2">
-          <GivingForm initial={settings.donations} />
-        </div>
+        {/* The Performance Group's Settings tab has the portfolio form while that area is in use. */}
+        {(isArchived('ppg') || !isArchived('donors')) && (
+          <div className="ui-grid ui-grid-2">
+            {isArchived('ppg') && <PortfolioSettingsForm initial={settings.portfolio} />}
+            {!isArchived('donors') && <GivingForm initial={settings.donations} />}
+          </div>
+        )}
       </div>
     </>
   )

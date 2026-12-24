@@ -2,6 +2,7 @@ import { requireMember } from '@/lib/auth'
 import { createClient } from '@/lib/supabase/server'
 import { getSectors } from '@/lib/data'
 import { audienceOptions } from '@/lib/audience'
+import { isAudienceArchived } from '@/lib/archive'
 import type { Resource } from '@/lib/types'
 import { PageHeader } from '@/components/portal/ui'
 import { ResourceLibrary } from '@/components/portal/ResourceLibrary'
@@ -16,7 +17,7 @@ export default async function ResourcesPage() {
     supabase.from('resources').select('*, uploader:members_directory(name)').order('created_at', { ascending: false }),
     getSectors(),
   ])
-  const resources = ((data ?? []) as (Resource & { uploader: { name: string } | null })[]).map(r => ({ ...r, uploader: r.uploader?.name ?? null }))
+  const resources = ((data ?? []) as (Resource & { uploader: { name: string } | null })[]).filter(r => !isAudienceArchived(r)).map(r => ({ ...r, uploader: r.uploader?.name ?? null }))
 
   return (
     <>

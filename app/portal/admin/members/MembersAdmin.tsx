@@ -2,6 +2,7 @@
 import { useMemo, useState } from 'react'
 import { Archive, ArchiveRestore, KeyRound, Pencil, Plus, RotateCcw, Search, ShieldCheck, Trash2, UserPlus, Users } from 'lucide-react'
 import { createClient } from '@/lib/supabase/client'
+import { isRoleArchived, withSaved } from '@/lib/archive'
 import { ROLES } from '@/lib/roles'
 import { pct } from '@/lib/format'
 import type { Member, MemberStatus, Role, RoleGrant, SectorKind } from '@/lib/types'
@@ -18,7 +19,8 @@ import { useResetPassword } from '../ResetPassword'
 export type AdminRow = { member: Member; roles: RoleGrant[]; attendance: number | null }
 type SectorInfo = { name: string; slug: string; kind: SectorKind }
 
-const ROLE_ORDER: Role[] = ['admin', 'portfolio_manager', 'ppg_manager', 'ppg_member', 'marketing', 'recruiting', 'donor_relations']
+// Archived roles aren't listed, and saving a member's roles leaves the ones they hold as they are.
+const ROLE_ORDER = (['admin', 'portfolio_manager', 'ppg_manager', 'ppg_member', 'marketing', 'recruiting', 'donor_relations'] as Role[]).filter(r => !isRoleArchived(r))
 
 function accountState(m: Member) {
   if (!m.email) return { key: 'no-email', label: 'No email', tone: 'red' as const }
@@ -281,7 +283,7 @@ function EditMember({ row, sectors, onClose }: { row: AdminRow; sectors: SectorI
           <div className="ui-field"><label htmlFor="em-title">Title</label><input id="em-title" className="ui-input" value={f.title} onChange={set('title')} placeholder={`${f.sector} Analyst`} /></div>
           <div className="ui-field">
             <label htmlFor="em-sector">Sector</label>
-            <select id="em-sector" className="ui-select" value={f.sector} onChange={set('sector')}>{sectors.map(s => <option key={s.name}>{s.name}</option>)}</select>
+            <select id="em-sector" className="ui-select" value={f.sector} onChange={set('sector')}>{withSaved(sectors.map(s => s.name), m.sector).map(s => <option key={s}>{s}</option>)}</select>
           </div>
           <div className="ui-field"><label htmlFor="em-year">Graduation year</label><input id="em-year" className="ui-input" inputMode="numeric" value={f.class_year} onChange={set('class_year')} /></div>
           <div className="ui-field"><label htmlFor="em-order">Order on sector page</label><input id="em-order" className="ui-input" type="number" value={f.sort_order} onChange={set('sort_order')} /><span className="ui-hint">Lower numbers show first (PMs usually 0).</span></div>

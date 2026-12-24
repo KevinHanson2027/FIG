@@ -5,6 +5,7 @@
 // <LivePortfolio>. Economic indicators don't change during the day.
 import { useMemo } from 'react'
 import Link from 'next/link'
+import { isArchived } from '@/lib/archive'
 import { money } from '@/lib/format'
 import { fundKpis, type KpiBases } from '@/lib/kpis'
 import type { Indicator } from '@/lib/economy'
@@ -110,7 +111,7 @@ export function SnapshotCard({ market, bases, canEdit, year }: {
         <p className="snapshot-note">
           {k.oneMonth === null && 'The month return fills in once a month of daily values has been recorded. '}
           {k.ytd === null && (canEdit
-            ? <>For YTD, enter the fund&apos;s value on Dec 31, {year - 1} in <Link href="/portal/ppg?tab=settings" className="ui-link">Performance Group → Settings</Link> (once; after that it&apos;s automatic).</>
+            ? <>For YTD, enter the fund&apos;s value on Dec 31, {year - 1} in {isArchived('ppg') ? <Link href="/portal/admin/settings" className="ui-link">Control Panel → Settings</Link> : <Link href="/portal/ppg?tab=settings" className="ui-link">Performance Group → Settings</Link>} (once; after that it&apos;s automatic).</>
             : 'YTD appears once the year-start value is set.')}
         </p>
       )}

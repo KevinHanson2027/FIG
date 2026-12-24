@@ -2,6 +2,7 @@ import 'server-only'
 import { cache } from 'react'
 import { redirect } from 'next/navigation'
 import { createClient } from '@/lib/supabase/server'
+import { isRoleArchived } from '@/lib/archive'
 import { getAccess, type Access } from '@/lib/roles'
 import type { Member, RoleGrant } from '@/lib/types'
 
@@ -36,7 +37,7 @@ export const getViewer = cache(async (): Promise<Viewer | null> => {
       .from('member_roles')
       .select('role, sector')
       .eq('member_id', member.id)
-    roles = (rows ?? []) as RoleGrant[]
+    roles = ((rows ?? []) as RoleGrant[]).filter(g => !isRoleArchived(g.role))
   }
 
   const amr = (claims.amr as { method: string }[] | undefined) ?? []

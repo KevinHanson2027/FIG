@@ -1,4 +1,5 @@
 // Attendance rules shared by the member, PM and admin views.
+import { isArchived } from '@/lib/archive'
 import type { Attendance, AttendanceStatus, Meeting } from '@/lib/types'
 
 export type AttendanceRow = { meeting: Meeting; status: AttendanceStatus | 'pending' }
@@ -27,6 +28,7 @@ export function summarize(
   const joined = member.created_at.slice(0, 10)
   const byMeeting = new Map(records.filter(r => r.member_id === member.id).map(r => [r.meeting_id, r.status]))
   const rows: AttendanceRow[] = meetings
+    .filter(m => m.kind !== 'ppg' || !isArchived('ppg'))
     .filter(m => m.meeting_date >= opts.since && m.meeting_date <= opts.today && m.meeting_date >= joined)
     .filter(m => appliesTo(m, member, opts.inPpg) || byMeeting.has(m.id))
     .sort((a, b) => b.meeting_date.localeCompare(a.meeting_date))

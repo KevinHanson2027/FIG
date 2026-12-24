@@ -1,8 +1,10 @@
+import { isRoleArchived } from '@/lib/archive'
 import { requireMember } from '@/lib/auth'
 import { createClient } from '@/lib/supabase/server'
 import { getSectors, getSettings } from '@/lib/data'
 import { summarize } from '@/lib/attendance'
 import { loadPortfolio } from '@/lib/holdings'
+import { TASK_TEAMS } from '@/lib/tasks'
 import { todayET } from '@/lib/format'
 import type { Attendance, Meeting, MeetingKind, Member, MemberInternal, RoleGrant, Task } from '@/lib/types'
 import { NoAccess, PageHeader, Tabs } from '@/components/portal/ui'
@@ -50,12 +52,12 @@ export default async function TeamPage({ searchParams }: { searchParams: { secto
     const [internalRes, rolesRes, tasksRes, meetingsRes, recordsRes] = await Promise.all([
       supabase.from('member_internal').select('*').in('member_id', ids),
       supabase.from('member_roles').select('member_id, role, sector').in('member_id', ids),
-      supabase.from('tasks').select('assigned_to, status').in('assigned_to', ids).neq('status', 'done'),
+      supabase.from('tasks').select('assigned_to, status').in('assigned_to', ids).in('team', TASK_TEAMS).neq('status', 'done'),
       supabase.from('meetings').select('*').gte('meeting_date', settings.term.starts_on),
       supabase.from('attendance').select('*').in('member_id', ids),
     ])
     const internal = new Map(((internalRes.data ?? []) as MemberInternal[]).map(i => [i.member_id, i]))
-    const roles = (rolesRes.data ?? []) as (RoleGrant & { member_id: string })[]
+    const roles = ((rolesRes.data ?? []) as (RoleGrant & { member_id: string })[]).filter(r => !isRoleArchived(r.role))
     const meetings = (meetingsRes.data ?? []) as Meeting[]
     const records = (recordsRes.data ?? []) as Attendance[]
     const rows: RosterRow[] = members.map(m => {

@@ -230,7 +230,7 @@ export default function LoginForm({ next, initialError, sectors, emailEnabled }:
             </div>
             <div className="ui-field">
               <label htmlFor="r-note">Your role in FIG <span className="ui-muted">(optional)</span></label>
-              <textarea id="r-note" className="ui-textarea" rows={3} maxLength={2000} placeholder="e.g. Consumers analyst, PPG member" value={req.note} onChange={e => setReq(r => ({ ...r, note: e.target.value }))} />
+              <textarea id="r-note" className="ui-textarea" rows={3} maxLength={2000} placeholder="e.g. Consumers analyst" value={req.note} onChange={e => setReq(r => ({ ...r, note: e.target.value }))} />
             </div>
             <input type="text" name="website" tabIndex={-1} autoComplete="off" aria-hidden className="ui-sr-only" value={req.website} onChange={e => setReq(r => ({ ...r, website: e.target.value }))} />
             {submit('Send request', 'Sending…')}

@@ -1,3 +1,4 @@
+import { isRoleArchived, withSaved } from '@/lib/archive'
 import { requireMember } from '@/lib/auth'
 import { createClient } from '@/lib/supabase/server'
 import { getSectors } from '@/lib/data'
@@ -56,12 +57,12 @@ export default async function ProfilePage({ searchParams }: { searchParams: { ta
         <PlansForm
           member={member}
           internal={(internalRes.data as MemberInternal | null) ?? null}
-          sectors={sectors.map(s => s.name)}
+          sectors={withSaved(sectors.map(s => s.name), member.sector, pendingSector?.sector)}
           pendingSector={pendingSector}
         />
         <RolesCard
           roles={roles}
-          requests={(requestsRes.data ?? []) as RoleRequest[]}
+          requests={((requestsRes.data ?? []) as RoleRequest[]).filter(r => !isRoleArchived(r.role))}
           investmentSectors={sectors.filter(s => s.kind === 'investment').map(s => s.name)}
           memberId={member.id}
         />

@@ -3,7 +3,8 @@ import type { Metadata } from 'next'
 import { redirect } from 'next/navigation'
 import { getViewer, needsOnboarding, type ActiveViewer } from '@/lib/auth'
 import { createClient } from '@/lib/supabase/server'
-import { roleLine } from '@/lib/roles'
+import { ACTIVE_ROLES, roleLine } from '@/lib/roles'
+import { TASK_TEAMS } from '@/lib/tasks'
 import { getPendingResets } from '@/lib/passwordResets'
 import { Shell, type ShellBadges } from '@/components/portal/Shell'
 import InactiveAccount from './InactiveAccount'
@@ -19,12 +20,12 @@ async function loadBadges(viewer: ActiveViewer): Promise<ShellBadges> {
   const supabase = await createClient()
   const me = viewer.member.id
   const [tasks, interviews, approvals, resets] = await Promise.all([
-    supabase.from('tasks').select('id', { count: 'exact', head: true }).eq('assigned_to', me).in('status', ['todo', 'in_progress']),
+    supabase.from('tasks').select('id', { count: 'exact', head: true }).eq('assigned_to', me).in('team', TASK_TEAMS).in('status', ['todo', 'in_progress']),
     supabase.from('interviews').select('status').eq('interviewer_id', me),
     viewer.access.isAdmin
       ? Promise.all([
           supabase.from('members_directory').select('id', { count: 'exact', head: true }).eq('status', 'pending'),
-          supabase.from('role_requests').select('id', { count: 'exact', head: true }).eq('status', 'pending'),
+          supabase.from('role_requests').select('id', { count: 'exact', head: true }).eq('status', 'pending').in('role', ACTIVE_ROLES),
           supabase.from('profile_changes').select('id', { count: 'exact', head: true }).eq('status', 'pending'),
         ])
       : Promise.resolve([]),

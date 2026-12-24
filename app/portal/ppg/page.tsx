@@ -1,6 +1,8 @@
 import { Suspense } from 'react'
 import Link from 'next/link'
+import { redirect } from 'next/navigation'
 import { Activity, FileText } from 'lucide-react'
+import { isArchived } from '@/lib/archive'
 import { requireMember } from '@/lib/auth'
 import { createClient } from '@/lib/supabase/server'
 import { getSectors, getSettings } from '@/lib/data'
@@ -15,8 +17,8 @@ import { Heatmap, LineChart } from '@/components/portal/charts'
 import { TaskManager } from '@/components/portal/TaskManager'
 import { AttendanceManager } from '@/components/portal/AttendanceManager'
 import { ResourceLibrary } from '@/components/portal/ResourceLibrary'
+import PortfolioSettingsForm from '@/components/portal/PortfolioSettingsForm'
 import TechnicalsTable from './TechnicalsTable'
-import PortfolioSettingsForm from './PortfolioSettingsForm'
 
 export const metadata = { title: 'Portfolio Performance Group' }
 export const maxDuration = 30
@@ -26,6 +28,7 @@ type Tab = (typeof TABS)[number]
 
 export default async function PpgPage({ searchParams }: { searchParams: { tab?: string } }) {
   const { member, access } = await requireMember()
+  if (isArchived('ppg')) redirect('/portal/portfolio')
   if (!access.hasPpg) return <NoAccess what="This workspace is for the Portfolio Performance Group." />
   const manager = access.canManagePpg
   const requested = TABS.includes(searchParams.tab as Tab) ? (searchParams.tab as Tab) : 'analytics'

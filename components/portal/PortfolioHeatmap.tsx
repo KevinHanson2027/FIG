@@ -21,6 +21,7 @@ import { Download } from 'lucide-react'
 import { squarify, type Tile } from '@/lib/treemap'
 import { day, money, pct, priceTime, todayET } from '@/lib/format'
 import { PORTFOLIO_LEVEL } from '@/lib/portfolio'
+import { PORTFOLIO_EDITORS } from '@/lib/roles'
 import { PERIODS, isPeriod, type PeriodBases, type PeriodId } from '@/lib/periods'
 import { usePortfolio } from './LivePortfolio'
 
@@ -373,7 +374,7 @@ export function PortfolioHeatmap({ items, sized, quotedAt = null }: { items: Hea
         </div>
         {!sized && !split && (
           <p className="ui-hint" style={{ marginBottom: 10 }}>
-            Boxes are all the same size until share counts are in. Co-presidents and the PPG manager can add them with Update from Fidelity.
+            Boxes are all the same size until share counts are in. The {PORTFOLIO_EDITORS} can add them with Update from Fidelity.
           </p>
         )}
         {undated > 0 && (

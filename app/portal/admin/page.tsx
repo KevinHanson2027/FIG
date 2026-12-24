@@ -1,5 +1,6 @@
 import Link from 'next/link'
 import { ChevronRight, TriangleAlert } from 'lucide-react'
+import { isRoleArchived } from '@/lib/archive'
 import { requireMember } from '@/lib/auth'
 import { createClient } from '@/lib/supabase/server'
 import { getSectors } from '@/lib/data'
@@ -49,14 +50,16 @@ export default async function AdminHome() {
   const noPm = sectors.filter(s => s.kind === 'investment' && !pmBySector.get(s.name)?.length).map(s => s.name)
   if (noPm.length) warnings.push({ text: `No Portfolio Manager for ${noPm.join(', ')}`, href: '/portal/admin/members' })
   for (const [role, label] of [['ppg_manager', 'PPG Manager'], ['recruiting', 'Recruiting lead'], ['marketing', 'Marketing']] as const) {
-    if (!roles.some(r => r.role === role)) warnings.push({ text: `No one is assigned as ${label}`, href: '/portal/admin/members' })
+    if (!isRoleArchived(role) && !roles.some(r => r.role === role)) warnings.push({ text: `No one is assigned as ${label}`, href: '/portal/admin/members' })
   }
   const noEmail = active.filter(m => !m.email).length
   if (noEmail) warnings.push({ text: `${noEmail} active member${noEmail === 1 ? ' has' : 's have'} no email, so they can't sign in`, href: '/portal/admin/members?account=no-email' })
   const noYear = active.filter(m => !m.class_year).length
   if (noYear) warnings.push({ text: `${noYear} member${noYear === 1 ? ' has' : 's have'} no graduation year, so graduation can't find them`, href: '/portal/admin/members?account=no-year' })
 
-  const waiting = pending.length + allRoleRequests.filter(r => !pendingIds.has(r.member_id)).length + (changeRes.data?.length ?? 0) + resets.length
+  // An applicant's requests all show, because approving them grants every one.
+  const roleRequests = allRoleRequests.filter(r => !pendingIds.has(r.member_id) && !isRoleArchived(r.role))
+  const waiting = pending.length + roleRequests.length + (changeRes.data?.length ?? 0) + resets.length
 
   return (
     <>
@@ -69,7 +72,7 @@ export default async function AdminHome() {
           internal: internalOf.get(p.id) ?? null,
           requests: allRoleRequests.filter(r => r.member_id === p.id).map(r => ({ role: r.role, sector: r.sector })),
         }))}
-        roleRequests={allRoleRequests.filter(r => !pendingIds.has(r.member_id))}
+        roleRequests={roleRequests}
         profileChanges={(changeRes.data ?? []) as (ProfileChange & { member: Member | null })[]}
         resets={resets}
         pmBySector={Object.fromEntries(pmBySector)}

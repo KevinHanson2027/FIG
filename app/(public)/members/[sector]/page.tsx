@@ -1,7 +1,8 @@
 import { createClient } from '@/lib/supabase/server'
 import Link from 'next/link'
-import { notFound } from 'next/navigation'
+import { notFound, redirect } from 'next/navigation'
 import type { Metadata } from 'next'
+import { isTeamArchived } from '@/lib/archive'
 import { getSectors } from '@/lib/data'
 import { MEMBER_HERO, MemberCard, PmSpotlight, isPortfolioManager, type PublicMember } from '@/components/public/MemberProfile'
 
@@ -22,6 +23,7 @@ function SectionHeading({ children }: { children: React.ReactNode }) {
 
 export default async function SectorPage({ params }: { params: { sector: string } }) {
   const slug           = params.sector
+  if (isTeamArchived(slug)) redirect('/members/executive-board')
   const sector         = (await getSectors()).find(s => s.slug === slug)
   if (!sector) notFound()
   const sectorName     = sector.name

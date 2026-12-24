@@ -110,8 +110,8 @@ Push to `main`; Vercel deploys automatically.
    **Apply update**.
 
 Every member can then see shares, average and total cost, value, weight, gain or loss, bond
-coupons and yields, and the cash balance. Co-presidents and the PPG manager can import; PMs can
-still edit their own sector's holdings with the pencil.
+coupons and yields, and the cash balance. Co-presidents can import; PMs can still edit their
+own sector's holdings with the pencil.
 
 **Purchase dates.** Fidelity's positions file doesn't include them. Add them in one of two ways:
 - In Fidelity: **Activity & Orders → History**, choose the longest date range, and download. Then
@@ -123,8 +123,8 @@ still edit their own sector's holdings with the pencil.
 **Closed positions.** This tab lists everything FIG has sold: when it was bought and sold, the cost
 basis, what it sold for and the gain. On Fidelity.com the same list is under **Accounts → Positions**
 in the **Closed positions** view; open a stock there to see each purchase and sale.
-- **After a sale:** click **Add sale** on the tab and copy the dates and amounts (co-presidents and
-  the PPG manager). A holding marked as sold waits at the top of the tab until this is done.
+- **After a sale:** click **Add sale** on the tab and copy the dates and amounts (co-presidents
+  only). A holding marked as sold waits at the top of the tab until this is done.
 - **To check that none is missing:** in Fidelity's Closed positions view, set the timeframe to
   **Custom**, 01/01/2013 to today, click **Apply** and download. Choose that file in **Update from
   Fidelity**. It finds sales the portal doesn't have yet, and you type in their dates, because
@@ -146,7 +146,7 @@ account that's already set up.
 
 **Members, the first time:** **Member Login** → Fairfield email + the one-time password in the
 password box → they're asked to choose their own password. Then a 2-minute setup: confirm sector
-and graduation year, pick roles (e.g. PPG), add a photo and bio, and share plans (abroad,
+and graduation year, pick roles (e.g. Recruiting), add a photo and bio, and share plans (abroad,
 leadership interest).
 
 **Members, every time after:** Fairfield email + their own password. They stay signed in on that
@@ -185,12 +185,24 @@ A member can have several. Everyone is an **Analyst**.
 |---|---|
 | Analyst (everyone) | Home (portfolio and market snapshot, today's biggest movers, portfolio news, each filterable by sector), Portfolio (overview, holdings, closed positions, markets), Sector Workspace (what needs you, assignments, attendance, resources, interviews), My Profile, referrals |
 | Portfolio Manager | Sector Team: roster (attendance, abroad, leadership interest), assign tasks, take attendance, manage the sector's holdings, post to their sector |
-| PPG Member | Portfolio Performance Group: analytics (risk, technicals, correlation, sector vs ETF), PPG files and assignments |
-| PPG Manager | Everything PPG members get, plus assigning PPG work, PPG meetings, Update from Fidelity (holdings, cash and sales), and editing the Holdings page and its reports |
-| Marketing | Website Content: edit text, links and images on every page; keep the Placements list; publish reports |
 | Recruiting | Pipeline (referrals and candidates), interviews, the application form link |
-| Donor Relations *(beta)* | Gifts received, donations made, the 5% giving target, receipts to send |
-| Admin (Co-Presidents) | Everything, plus the Control Panel |
+| Admin (Co-Presidents) | Everything, plus the Control Panel, the website editor, Update from Fidelity (holdings, cash and sales) and the calendar's extra dates |
+
+### Archived for now
+
+**Marketing**, the **Portfolio Performance Group (PPG)** and **Donor Relations** are put away until
+FIG needs them. Their pages, menu items and roles don't show in the portal, and Marketing's member
+page and the PPG card on the About page don't show on the website. Nothing was deleted: the people
+stay on the roster with their roles, files and records saved.
+
+To bring one back, delete its line from `ARCHIVED` at the top of `lib/archive.ts` and deploy.
+Everyone who had the role has it again right away.
+
+| Area | What comes back |
+|---|---|
+| Marketing | The team's page in the website's Members menu. The Marketing role: edit text, links and images on every page; keep the Placements list; publish reports |
+| PPG | The Performance Group page: analytics (risk, technicals, correlation, sector vs ETF), files, assignments and meetings. PPG managers can also run Update from Fidelity, edit the calendar, and edit the Holdings page and its reports |
+| Donor Relations | Its page: gifts received, donations made, the 5% giving target and receipts to send |
 
 ## Running the year
 
@@ -207,11 +219,12 @@ A member can have several. Everyone is an **Analyst**.
   Closed positions changes when a sale is added. The rest updates on its own:
   - 1D is live. 1M and YTD come from the daily values the daily job records (step 6), so 1M
     appears a month after `CRON_SECRET` is set. For this year only, enter the fund's value on
-    Dec 31 in **Performance Group → Settings** so YTD shows now; from next year it's automatic.
+    Dec 31 in **Control Panel → Settings → Portfolio settings** so YTD shows now; from next year
+    it's automatic.
   - The **Calendar** fills in each holding's earnings (Yahoo Finance), FOMC decisions (the Fed), CPI,
     PPI, the jobs report and JOLTS (BLS), GDP and PCE (BEA), and market holidays. FIG events
-    created in Attendance (type *Event*) appear too. Co-presidents and the PPG manager can add other
-    dates and follow extra tickers (e.g. NVDA) on the Calendar tab.
+    created in Attendance (type *Event*) appear too. Co-presidents can add other dates and follow
+    extra tickers (e.g. NVDA) on the Calendar tab.
 - **Semesters:** nothing to do. The term is worked out from the date (Spring = January–July,
   Fall = August–December), and attendance rates reset with it.
 - **Meetings:** co-presidents create general meetings (Sector Teams → Attendance); PMs create
@@ -222,8 +235,8 @@ A member can have several. Everyone is an **Analyst**.
   interviewers fill in scorecards under **Sector Workspace → Interviews**.
 - **Placements:** the public Placements page has a card for each person, newest class first:
   photo, name, FIG title, LinkedIn, and their company's logo and name (which link to its website)
-  with their role. Members add their own from My Profile. Marketing or a co-president can add
-  the rest under **Website → Placements**:
+  with their role. Members add their own from My Profile. A co-president can add the rest
+  under **Website → Placements**:
   - **Add placement** adds one person. Pick their roster profile and the photo, LinkedIn and title
     come from it. The title gets “Former” in front when they graduate; type a **FIG title** to
     show something else. For someone who isn't on the roster, fill in the details there.

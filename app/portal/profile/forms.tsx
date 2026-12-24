@@ -102,7 +102,7 @@ export function PlansForm({ member, internal, sectors, pendingSector }: {
           </label>
           {leader && (
             <textarea className="ui-textarea" rows={3} style={{ marginTop: 6 }} value={leaderNote} onChange={e => setLeaderNote(e.target.value)}
-              placeholder="Which role(s), e.g. Consumers PM or PPG Manager, and why?" aria-label="Leadership interest details" />
+              placeholder="Which role(s), e.g. Consumers PM, and why?" aria-label="Leadership interest details" />
           )}
         </div>
 

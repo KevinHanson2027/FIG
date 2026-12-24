@@ -2,6 +2,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { ExternalLink, ImagePlus, RotateCcw, Send, Trash2, Upload } from 'lucide-react'
 import { createClient } from '@/lib/supabase/client'
+import { isTeamArchived } from '@/lib/archive'
 import { BIO_MAX, checkProfile, publishProfile, type ProfileDraft } from '@/lib/profile'
 import { MemberBio, MemberCard, PmSpotlight, isPortfolioManager, type PublicMember } from '@/components/public/MemberProfile'
 import { uploadImage } from '@/components/portal/ImageUpload'
@@ -23,6 +24,7 @@ export default function ProfileEditor({ member, sectorName, publicUrl }: Props) 
   const [pane, setPane] = useState<'edit' | 'preview'>('edit')
   const { run, pending } = useMutation()
 
+  const pageHidden = isTeamArchived(sectorName)
   const dirty = (Object.keys(draft) as (keyof ProfileDraft)[]).some(k => draft[k] !== saved[k])
   const problem = checkProfile(draft)
   const set = <K extends keyof ProfileDraft>(k: K) => (v: string) => setDraft(d => ({ ...d, [k]: v }))
@@ -127,8 +129,8 @@ export default function ProfileEditor({ member, sectorName, publicUrl }: Props) 
           )}
         </div>
         <p className="ui-hint pe-caption">
-          {dirty ? 'Preview of your unpublished changes.' : 'This is exactly how you appear on the website.'}
-          {view === 'card' ? ` Shown on the ${sectorName} page.` : ''}
+          {dirty ? 'Preview of your unpublished changes.' : pageHidden ? 'How you’ll look on the website.' : 'This is exactly how you appear on the website.'}
+          {pageHidden ? ` The ${sectorName} page is hidden for now.` : view === 'card' ? ` Shown on the ${sectorName} page.` : ''}
         </p>
       </aside>
     </div>

@@ -190,7 +190,7 @@ function SectorForm({ sector, nextOrder, onClose }: { sector: Sector | null; nex
             {(Object.keys(KIND_LABEL) as SectorKind[]).map(k => <option key={k} value={k}>{KIND_LABEL[k]}</option>)}
           </select>
         </div>
-        <div className="ui-field"><label htmlFor="sf-bench">Benchmark ETF</label><input id="sf-bench" className="ui-input" value={f.benchmark} onChange={e => setF(x => ({ ...x, benchmark: e.target.value }))} placeholder="XLK" style={{ textTransform: 'uppercase' }} /><span className="ui-hint">For sector news and PPG comparisons.</span></div>
+        <div className="ui-field"><label htmlFor="sf-bench">Benchmark ETF</label><input id="sf-bench" className="ui-input" value={f.benchmark} onChange={e => setF(x => ({ ...x, benchmark: e.target.value }))} placeholder="XLK" style={{ textTransform: 'uppercase' }} /><span className="ui-hint">The ETF this sector is compared with.</span></div>
         <div className="ui-field"><label htmlFor="sf-order">Order</label><input id="sf-order" className="ui-input" type="number" value={f.sort_order} onChange={e => setF(x => ({ ...x, sort_order: e.target.value }))} /></div>
         <label className="ui-check" style={{ alignSelf: 'end', paddingBottom: 10 }}><input type="checkbox" checked={f.is_active} onChange={e => setF(x => ({ ...x, is_active: e.target.checked }))} /> Show on the website</label>
       </form>

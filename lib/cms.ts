@@ -1,3 +1,5 @@
+import { isArchived } from '@/lib/archive'
+
 // Editable fields for each public page. Defaults match what the pages show
 // when nothing has been saved, so "Reset to defaults" restores the original site.
 
@@ -111,22 +113,23 @@ export const PAGES: PageConfig[] = [
           { key: 'about_image', label: 'Photo',        type: 'image',    default: '/Website Assets/Group Photos/Smiling Group Photo %231.JPG' },
         ],
       },
-      {
+      // The first card is about the Performance Group, so it's put away with it. Its text stays saved.
+      ...(isArchived('ppg') ? [] : [{
         title: 'About the Group — Card 1', fields: [
           { key: 'card1_image', label: 'Image', type: 'image',    default: '/Website Assets/About/IEX Trip (2).jpeg' },
           { key: 'card1_title', label: 'Title', type: 'text',     default: 'Portfolio Performance Group' },
           { key: 'card1_text',  label: 'Body',  type: 'textarea', default: "The Portfolio Performance Group focuses on analyzing and tracking FIG's portfolio performance across sectors, comparing returns to key benchmarks. Members gain experience in data analysis, financial modeling, and portfolio management while identifying opportunities and improving investment strategy." },
         ],
-      },
+      } satisfies Section]),
       {
-        title: 'About the Group — Card 2', fields: [
+        title: `About the Group — Card ${isArchived('ppg') ? 1 : 2}`, fields: [
           { key: 'card2_image', label: 'Image', type: 'image',    default: '/Website Assets/About/Alumni Panel.jpeg' },
           { key: 'card2_title', label: 'Title', type: 'text',     default: 'Meeting Details' },
           { key: 'card2_text',  label: 'Body',  type: 'textarea', default: "FIG holds weekly general meetings where members discuss and vote on stock proposals and share insights on the economy, the Fed, and market trends. Students can also write for The Stag Market, FIG's weekly newsletter featuring key economic and market updates." },
         ],
       },
       {
-        title: 'About the Group — Card 3', fields: [
+        title: `About the Group — Card ${isArchived('ppg') ? 2 : 3}`, fields: [
           { key: 'card3_image', label: 'Image', type: 'image',    default: '/Website Assets/About/IEX Trip.jpeg' },
           { key: 'card3_title', label: 'Title', type: 'text',     default: 'Special Events' },
           { key: 'card3_text',  label: 'Body',  type: 'textarea', default: 'FIG members and alumni bring experience from all areas of the financial services industry, offering opportunities for members to network and build connections. The club regularly hosts alumni panels and exclusive recruiting events to help members prepare for future careers.' },

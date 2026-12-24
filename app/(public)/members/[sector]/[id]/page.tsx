@@ -1,6 +1,8 @@
 import { createClient } from '@/lib/supabase/server'
 import Link from 'next/link'
+import { redirect } from 'next/navigation'
 import type { Metadata } from 'next'
+import { isTeamArchived } from '@/lib/archive'
 import { getSectors } from '@/lib/data'
 import { MemberBio } from '@/components/public/MemberProfile'
 
@@ -32,6 +34,7 @@ export default async function MemberBioPage({
   params: { sector: string; id: string }
 }) {
   const slug       = params.sector
+  if (isTeamArchived(slug)) redirect('/members/executive-board')
   const sectorName = (await getSectors()).find(s => s.slug === slug)?.name ?? 'Members'
 
   const supabase = await createClient()

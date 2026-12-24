@@ -1,3 +1,4 @@
+import { isArchived } from '@/lib/archive'
 import { requireMember } from '@/lib/auth'
 import { createClient } from '@/lib/supabase/server'
 import { PAGES, PPG_PAGES } from '@/lib/cms'
@@ -11,7 +12,7 @@ export const metadata = { title: 'Website Content' }
 
 export default async function ContentPage({ searchParams }: { searchParams: { tab?: string; page?: string } }) {
   const { access } = await requireMember()
-  if (!access.canEditContent) return <NoAccess what="Website Content is for the Marketing team, the PPG manager and co-presidents." />
+  if (!access.canEditContent) return <NoAccess what={isArchived('marketing') ? 'Website Content is for the co-presidents.' : 'Website Content is for the Marketing team and co-presidents.'} />
 
   const editable = access.canEditAllPages ? PAGES : PAGES.filter(p => PPG_PAGES.includes(p.slug))
   const tabs = [

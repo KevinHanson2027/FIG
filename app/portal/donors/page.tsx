@@ -1,3 +1,5 @@
+import { redirect } from 'next/navigation'
+import { isArchived } from '@/lib/archive'
 import { requireMember } from '@/lib/auth'
 import { createClient } from '@/lib/supabase/server'
 import { getSettings } from '@/lib/data'
@@ -23,6 +25,7 @@ function fiscalYear(isoDate: string, startMonth: number) {
 
 export default async function DonorsPage({ searchParams }: { searchParams: { fy?: string } }) {
   const { access } = await requireMember()
+  if (isArchived('donors')) redirect('/portal')
   if (!access.canManageDonations) return <NoAccess what="Donor Relations is for the Donor Relations lead and co-presidents." />
 
   const supabase = await createClient()

@@ -251,7 +251,7 @@ export default function Onboarding({ member, heldRoles, requests, internal, pend
         {wantedRequests.length > 0 && (
           <div className="ui-field" style={{ marginTop: 6 }}>
             <label htmlFor="ob-note">Anything the co-presidents should know? <span className="ui-muted">(optional)</span></label>
-            <textarea id="ob-note" className="ui-textarea" rows={2} value={roleNote} onChange={e => setRoleNote(e.target.value)} placeholder="e.g. I was added to PPG by Matt last spring." />
+            <textarea id="ob-note" className="ui-textarea" rows={2} value={roleNote} onChange={e => setRoleNote(e.target.value)} placeholder="e.g. I started helping with recruiting last spring." />
           </div>
         )}
       </div>

@@ -1,12 +1,13 @@
 // Tab bars for nav items that group several pages: Sector Workspace and Portfolio.
 import { createClient } from '@/lib/supabase/server'
+import { TASK_TEAMS } from '@/lib/tasks'
 import { SubNav } from './ui'
 
 // Keep these pages in step with the Sector Workspace item's `match` in Shell.tsx.
 export async function SectorTabs({ active, memberId }: { active: 'overview' | 'tasks' | 'attendance' | 'resources' | 'interviews'; memberId: string }) {
   const supabase = await createClient()
   const [tasks, interviews] = await Promise.all([
-    supabase.from('tasks').select('id', { count: 'exact', head: true }).eq('assigned_to', memberId).in('status', ['todo', 'in_progress']),
+    supabase.from('tasks').select('id', { count: 'exact', head: true }).eq('assigned_to', memberId).in('team', TASK_TEAMS).in('status', ['todo', 'in_progress']),
     supabase.from('interviews').select('status').eq('interviewer_id', memberId).neq('status', 'cancelled'),
   ])
   const ivs = interviews.data ?? []

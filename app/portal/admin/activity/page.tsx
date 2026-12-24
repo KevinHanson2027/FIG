@@ -1,5 +1,6 @@
 import Link from 'next/link'
 import { History } from 'lucide-react'
+import { isArchived } from '@/lib/archive'
 import { requireMember } from '@/lib/auth'
 import { createClient } from '@/lib/supabase/server'
 import { ROLES } from '@/lib/roles'
@@ -17,7 +18,7 @@ const AREAS: Record<string, { label: string; tables: string[] }> = {
   portfolio: { label: 'Holdings', tables: ['holdings'] },
   website: { label: 'Website', tables: ['page_content', 'reports', 'placements'] },
   recruiting: { label: 'Recruiting', tables: ['candidates'] },
-  money: { label: 'Donations & settings', tables: ['donations', 'settings'] },
+  money: isArchived('donors') ? { label: 'Settings', tables: ['settings'] } : { label: 'Donations & settings', tables: ['donations', 'settings'] },
 }
 
 type Entry = ActivityEntry & { actor: { name: string } | null }

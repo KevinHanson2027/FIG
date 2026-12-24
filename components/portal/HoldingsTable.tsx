@@ -176,7 +176,7 @@ export function HoldingsTable({ positions, hasValues, editableSectors, sectorOpt
       )}
       {rows.length === 0 ? (
         <EmptyState title="No holdings yet" action={canAdd ? <button type="button" className="ui-btn ui-btn-primary" onClick={() => setEditing('new')}><Plus size={16} /> Add a holding</button> : undefined}>
-          {canImport ? 'Use Update from Fidelity to bring in every position at once.' : 'Positions added by PMs and the PPG manager appear here.'}
+          {canImport ? 'Use Update from Fidelity to bring in every position at once.' : 'Positions appear here once a PM or a co-president adds them.'}
         </EmptyState>
       ) : (
         <div className="ui-table-wrap" style={{ marginTop: 8 }}>

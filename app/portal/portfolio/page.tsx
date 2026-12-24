@@ -2,6 +2,7 @@ import { Suspense } from 'react'
 import Link from 'next/link'
 import { ChartLine, Newspaper, PieChart } from 'lucide-react'
 import { requireMember } from '@/lib/auth'
+import { PORTFOLIO_EDITORS } from '@/lib/roles'
 import { createClient } from '@/lib/supabase/server'
 import { getSectors, getSettings } from '@/lib/data'
 import { loadClosedTrades, loadPortfolio, sinceFirstBuy } from '@/lib/holdings'
@@ -85,7 +86,7 @@ export default async function PortfolioPage({ searchParams }: { searchParams: { 
           <div style={{ marginBottom: 20 }}>
             <Notice tone="warn">
               <strong>{portfolio.missingShares} of {portfolio.positions.length} holdings have no share count</strong>, so values and weights are incomplete.
-              {canImport ? ' Use Update from Fidelity to fill them all in at once.' : ' A co-president or the PPG manager can update them from Fidelity.'}
+              {canImport ? ' Use Update from Fidelity to fill them all in at once.' : ` The ${PORTFOLIO_EDITORS} can update them from Fidelity.`}
             </Notice>
           </div>
         )}

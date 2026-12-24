@@ -1,5 +1,6 @@
 import type { Metadata } from 'next'
 import Link from 'next/link'
+import { isArchived } from '@/lib/archive'
 import { getPageText } from '@/lib/getPageContent'
 
 export const metadata: Metadata = { title: 'About' }
@@ -36,7 +37,7 @@ export default async function AboutPage() {
       <section className="about-group">
         <h2>About the Group</h2>
         <div className="group-grid">
-          {[1, 2, 3].map(n => ({ img: c(`card${n}_image`), title: c(`card${n}_title`), text: c(`card${n}_text`) })).map(card => (
+          {(isArchived('ppg') ? [2, 3] : [1, 2, 3]).map(n => ({ img: c(`card${n}_image`), title: c(`card${n}_title`), text: c(`card${n}_text`) })).map(card => (
             <div key={card.title} className="group-card">
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img src={card.img} alt={card.title} />

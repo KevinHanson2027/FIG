@@ -1,3 +1,4 @@
+import { isRoleArchived } from '@/lib/archive'
 import { requireMember } from '@/lib/auth'
 import { createClient } from '@/lib/supabase/server'
 import { hasServiceRole } from '@/lib/supabase/admin'
@@ -24,7 +25,7 @@ export default async function MembersPage({ searchParams }: { searchParams: { ac
     supabase.from('attendance').select('*'),
   ])
   const members = (membersRes.data ?? []) as Member[]
-  const roles = (rolesRes.data ?? []) as (RoleGrant & { member_id: string })[]
+  const roles = ((rolesRes.data ?? []) as (RoleGrant & { member_id: string })[]).filter(r => !isRoleArchived(r.role))
   const meetings = (meetingsRes.data ?? []) as Meeting[]
   const records = (attendanceRes.data ?? []) as Attendance[]
   const today = todayET()

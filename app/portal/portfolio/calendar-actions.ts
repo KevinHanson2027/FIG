@@ -2,6 +2,7 @@
 import { randomUUID } from 'node:crypto'
 import { revalidatePath } from 'next/cache'
 import { assertMember } from '@/lib/auth'
+import { PORTFOLIO_EDITORS } from '@/lib/roles'
 import { createClient } from '@/lib/supabase/server'
 import { getSettings } from '@/lib/data'
 import { todayET } from '@/lib/format'
@@ -16,7 +17,7 @@ type Result = { ok: true } | { ok: false; error: string }
 async function save(change: (p: PortfolioSettings) => PortfolioSettings): Promise<Result> {
   try {
     const viewer = await assertMember()
-    if (!viewer.access.canManagePpg) return { ok: false, error: 'Only co-presidents and the PPG manager can edit the calendar.' }
+    if (!viewer.access.canManagePpg) return { ok: false, error: `Only ${PORTFOLIO_EDITORS} can edit the calendar.` }
     const current = (await getSettings()).portfolio
     const supabase = await createClient()
     const { error } = await supabase.from('settings').upsert({ key: 'portfolio', value: change(current) }, { onConflict: 'key' })

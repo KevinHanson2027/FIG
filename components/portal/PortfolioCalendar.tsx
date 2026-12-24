@@ -3,6 +3,7 @@
 import Link from 'next/link'
 import { ChevronLeft, ChevronRight } from 'lucide-react'
 import { day, weekdayDay } from '@/lib/format'
+import { PORTFOLIO_EDITORS } from '@/lib/roles'
 import type { CalendarEvent, CalendarKind } from '@/lib/calendar'
 import type { CalendarNote } from '@/lib/types'
 import { CalendarEditor } from './CalendarEditor'
@@ -135,7 +136,7 @@ export function PortfolioCalendar({ month, events, today, canEdit, notes, watch 
             <div className="ui-card-head"><div><h2>About this calendar</h2></div></div>
             <p className="ui-small ui-muted" style={{ padding: '0 20px 18px', lineHeight: 1.6 }}>
               Earnings dates and retail sales come from Yahoo Finance; Fed meetings from the Federal Reserve; CPI, PPI, jobs and JOLTS from the BLS (or Yahoo when BLS is unavailable); GDP and PCE from the BEA.
-              FIG events come from Attendance. The PPG manager and co-presidents can add other dates. Last checked {day(today)}.
+              FIG events come from Attendance. The {PORTFOLIO_EDITORS} can add other dates. Last checked {day(today)}.
             </p>
           </section>
         )}

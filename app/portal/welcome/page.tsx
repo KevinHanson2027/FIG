@@ -1,4 +1,5 @@
 import { redirect } from 'next/navigation'
+import { isRoleArchived, withSaved } from '@/lib/archive'
 import { getViewer } from '@/lib/auth'
 import { createClient } from '@/lib/supabase/server'
 import { getSectors } from '@/lib/data'
@@ -24,7 +25,8 @@ export default async function WelcomePage({ searchParams }: { searchParams: { ed
     supabase.from('member_internal').select('*').eq('member_id', m.id).maybeSingle(),
     supabase.from('profile_changes').select('*').eq('member_id', m.id).eq('status', 'pending').maybeSingle(),
   ])
-  const requests = (requestsRes.data ?? []) as RoleRequest[]
+  const requests = ((requestsRes.data ?? []) as RoleRequest[]).filter(r => !isRoleArchived(r.role))
+  const change = (changeRes.data as ProfileChange | null) ?? null
 
   if (m.status === 'pending' && m.onboarded_at && !editing) {
     return <Waiting member={m} requests={requests.filter(r => r.status !== 'cancelled')} />
@@ -36,8 +38,9 @@ export default async function WelcomePage({ searchParams }: { searchParams: { ed
       heldRoles={viewer.roles}
       requests={requests.filter(r => r.status === 'pending')}
       internal={(internalRes.data as MemberInternal | null) ?? null}
-      pendingChange={(changeRes.data as ProfileChange | null) ?? null}
-      sectors={sectors.map(s => ({ name: s.name, kind: s.kind }))}
+      pendingChange={change}
+      sectors={withSaved(sectors.map(s => s.name), m.sector, change?.changes.sector)
+        .map(name => ({ name, kind: sectors.find(s => s.name === name)?.kind ?? 'operations' }))}
       initialStep={searchParams.step}
     />
   )
