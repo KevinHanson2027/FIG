@@ -222,8 +222,8 @@ A member can have several. Everyone is an **Analyst**.
   interviewers fill in scorecards under **Sector Workspace → Interviews**.
 - **Placements:** the public Placements page has a card for each person, newest class first:
   photo, name, FIG title, LinkedIn, and their company's logo and name (which link to its website)
-  with their role. The **Past Placements** logo wall is below. Members add their own from My
-  Profile. Marketing or a co-president can add the rest under **Website → Placements**:
+  with their role. Members add their own from My Profile. Marketing or a co-president can add
+  the rest under **Website → Placements**:
   - **Add placement** adds one person. Pick their roster profile and the photo, LinkedIn and title
     come from it. The title gets “Former” in front when they graduate; type a **FIG title** to
     show something else. For someone who isn't on the roster, fill in the details there.

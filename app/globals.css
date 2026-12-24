@@ -743,7 +743,6 @@ textarea {
 .about-placements { padding: 6rem 2rem; text-align: center; background-color: #fff; }
 .about-placements h2 { font-size: 2.5rem; color: #000; margin-bottom: 1.5rem; }
 .about-placements p { max-width: 900px; margin: 0 auto 2rem; font-size: 1.1rem; color: #444; line-height: 1.8; }
-.about-placements img { width: 100%; max-width: 900px; border-radius: 8px; box-shadow: 0 4px 8px rgba(0,0,0,0.1); }
 
 /* Placements Page */
 .placements-hero { position: relative; height: 50vh; min-height: 320px; overflow: hidden; display: flex; align-items: center; justify-content: center; text-align: center; }
@@ -782,8 +781,7 @@ a.placement-firm:hover .placement-company, a.placement-firm:hover .placement-com
 .company-logo img { display: block; width: 100%; height: 100%; object-fit: contain; }
 .placements-empty { text-align: center; color: #666; }
 
-.placements-past { background-color: #f8f9fa; }
-.placements-cta { padding: 5rem 2rem 1rem; text-align: center; background: #fff; }
+.placements-cta { padding: 3rem 2rem 1rem; text-align: center; background: #fff; }
 .placements-cta h2 { font-size: 2.2rem; color: #000; margin-bottom: 1.75rem; }
 
 @media (max-width: 640px) {

@@ -55,13 +55,6 @@ export default async function PlacementsPage() {
         ))}
       </section>
 
-      <section className="about-placements placements-past">
-        <h2>{c('past_title')}</h2>
-        <p>{c('past_text')}</p>
-        {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img src={c('past_image')} alt="Logos of firms where FIG alumni have worked" />
-      </section>
-
       <section className="placements-cta">
         <h2>{c('cta_title')}</h2>
         <Link href="/get-involved" className="btn">{c('cta_btn')}</Link>

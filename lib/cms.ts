@@ -158,13 +158,6 @@ export const PAGES: PageConfig[] = [
         ],
       },
       {
-        title: 'Past Placements', fields: [
-          { key: 'past_title', label: 'Heading',   type: 'text',     default: 'Past Placements' },
-          { key: 'past_text',  label: 'Paragraph', type: 'textarea', default: 'Firms where FIG alumni have worked and interned.' },
-          { key: 'past_image', label: 'Firm logos', type: 'image',   default: '/Website Assets/About/Our Placements.png' },
-        ],
-      },
-      {
         title: 'Call to Action', fields: [
           { key: 'cta_title', label: 'Heading', type: 'text', default: 'Start your career with FIG' },
           { key: 'cta_btn',   label: 'Button',  type: 'text', default: 'Get Involved', hint: 'Links to the Get Involved page.' },
