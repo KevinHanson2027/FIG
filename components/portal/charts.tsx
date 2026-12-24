@@ -4,16 +4,7 @@
 // labels, crosshair tooltip that lists every series, and a table view.
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Table2 } from 'lucide-react'
-
-export const VIZ = {
-  series: '#2a78d6',   // categorical slot 1 (FIG / primary series)
-  context: '#898781',  // de-emphasis gray for benchmarks
-  grid: '#e1e0d9',
-  axis: '#c3c2b7',
-  label: '#6b7280',
-  ink: '#0b0b0b',
-  surface: '#ffffff',
-}
+import { VIZ } from '@/lib/viz'
 
 // Diverging ramp (−1 → +1): blue ← gray → red, computed in OKLab from the
 // documented poles; every step clears 4.5:1 for dark-ink labels.
