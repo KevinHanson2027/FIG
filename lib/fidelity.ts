@@ -189,7 +189,10 @@ export type ClosedFile = { kind: 'closed'; asOf: AsOf; accounts: { label: string
 /** The fund's value on past days, from a spreadsheet with Date and Value columns. Oldest first. */
 export type ValuesFile = { kind: 'values'; days: { date: string; value: number; cash: number }[] }
 
-export type FidelityFile = PositionsFile | DatesFile | ClosedFile | ValuesFile
+/** Fidelity's Historical returns (a return for every month) or Periodic returns (1M, YTD, 10Y…). */
+export type ReturnsFile = { kind: 'returns'; through: string; months?: Record<string, number>; periods?: Record<string, number> }
+
+export type FidelityFile = PositionsFile | DatesFile | ClosedFile | ValuesFile | ReturnsFile
 
 const norm = (s: string) => s.toLowerCase().replace(/\((\$|%)\)/g, '').replace(/[^a-z0-9]+/g, ' ').trim()
 
@@ -211,6 +214,7 @@ const DATE_COLUMN = /\b(acquired|acquisition|bought|purchased?|open date|trade d
 export function readFidelityFile(text: string, filename = ''): FidelityFile | null {
   const rows = parseCsv(text)
   for (let i = 0; i < Math.min(rows.length, 40); i++) {
+    if (/^time-weighted rate of return/i.test((rows[i][0] ?? '').trim())) return readReturns(rows, i)
     const { names, find } = columns(rows[i])
     const symbol = find('symbol', 'ticker', /\bsymbol\b/, /\bticker\b/)
     if (symbol < 0) {
@@ -228,6 +232,34 @@ export function readFidelityFile(text: string, filename = ''): FidelityFile | nu
     if (dateCol >= 0 && dateCol !== symbol) return readDates(rows, i, symbol, dateCol, action)
   }
   return null
+}
+
+const PERIOD_IDS: Record<string, string> = {
+  '1 month': '1M', '3 month': '3M', ytd: 'YTD', '1 year': '1Y', '3 year': '3Y', '5 year': '5Y', '10 year': '10Y', 'life of available data': 'All',
+}
+
+/** Only the Total row is read; account names and numbers are left behind. */
+function readReturns(rows: string[][], header: number): ReturnsFile {
+  const total = rows.slice(header + 1).find(r => /^total$/i.test((r[0] ?? '').trim()))
+  const months: Record<string, number> = {}
+  const periods: Record<string, number> = {}
+  rows[header].forEach((raw, i) => {
+    const name = raw.trim().toLowerCase()
+    const value = parseNumber(total?.[i])
+    if (i === 0 || value === null || value <= -100) return
+    const m = name.match(/^([a-z]{3})[a-z]* (\d{4})$/)
+    if (m && MONTHS.includes(m[1])) months[`${m[2]}-${String(MONTHS.indexOf(m[1]) + 1).padStart(2, '0')}`] = round(value / 100, 6)
+    else if (PERIOD_IDS[name]) periods[PERIOD_IDS[name]] = round(value / 100, 6)
+  })
+  const top = rows.slice(0, header).map(r => r[0] ?? '')
+  const through = parseDate(top.join(' ').match(/as of ([A-Za-z]{3}-\d{1,2}-\d{4})/)?.[1])
+  if (Object.keys(months).length) {
+    const last = Object.keys(months).sort().at(-1)!
+    return { kind: 'returns', months, through: through?.startsWith(last) ? through : `${last}-28` }
+  }
+  if (!through || !Object.keys(periods).length) throw new Error('No returns found in this file.')
+  if (!top.some(t => /cumulative/i.test(t))) throw new Error('This file has average annual returns. On Fidelity, switch to cumulative returns and download it again.')
+  return { kind: 'returns', periods, through }
 }
 
 function readValues(rows: string[][], dateCol: number, valueCol: number, cashCol: number): ValuesFile {
@@ -565,7 +597,17 @@ export function planValues(file: ValuesFile, saved: string[], today: string): Va
   return { kind: 'values', days: days.length, first: days[0], last: days[days.length - 1], replaced: days.filter(d => have.has(d.date)).length }
 }
 
-export type ImportPlan = PositionsPlan | DatesPlan | ClosedPlan | ValuesPlan
+export type ReturnsPlan = { kind: 'returns'; through: string; list: { label: string; value: number }[]; months: number; since: string | null }
+
+export function planReturns(file: ReturnsFile): ReturnsPlan {
+  const months = Object.keys(file.months ?? {}).sort()
+  return {
+    kind: 'returns', through: file.through, months: months.length, since: months[0] ?? null,
+    list: file.months ? months.slice(-6).reverse().map(m => ({ label: m, value: file.months![m] })) : Object.entries(file.periods ?? {}).map(([label, value]) => ({ label, value })),
+  }
+}
+
+export type ImportPlan = PositionsPlan | DatesPlan | ClosedPlan | ValuesPlan | ReturnsPlan
 
 /** Choices made in the preview. The server re-reads the file and re-plans, so
  *  only these decisions travel from the browser, never the numbers. */

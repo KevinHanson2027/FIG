@@ -11,7 +11,7 @@ import { withoutSale, type SoldHolding } from '@/lib/closed'
 import { money, todayET } from '@/lib/format'
 import { purchasesOf, samePurchases, type PurchaseBook } from '@/lib/purchases'
 import {
-  normalizeSymbol, planClosed, planDates, planPositions, planValues, readFidelityFile,
+  normalizeSymbol, planClosed, planDates, planPositions, planReturns, planValues, readFidelityFile,
   type ClosedFile, type CurrentHolding, type DatesFile, type ImportChoices, type ImportPlan, type PositionFields, type PositionsFile,
 } from '@/lib/fidelity'
 
@@ -96,6 +96,7 @@ export async function previewHoldingsImport(input: Input): Promise<PreviewResult
     if (file.kind === 'dates') return { ok: true, plan: planDates(file, current, (await getSettings()).portfolio.purchases) }
     if (file.kind === 'closed') return { ok: true, plan: (await closedPlan(file, input.account, current, supabase)).plan }
     if (file.kind === 'values') return { ok: true, plan: planValues(file, (await loadSnapshots()).map(s => s.snapshot_date), todayET()) }
+    if (file.kind === 'returns') return { ok: true, plan: planReturns(file) }
     const { plan } = await positionsPlan(file, input.account, current)
     return { ok: true, plan }
   } catch (e) {
@@ -155,6 +156,20 @@ export async function applyHoldingsImport(input: Input & { choices?: ImportChoic
       }
       revalidatePath('/portal', 'layout')
       return { ok: true, message: `Updated purchase dates for ${changed} holding${changed === 1 ? '' : 's'}.` }
+    }
+
+    if (file.kind === 'returns') {
+      const { portfolio } = await getSettings()
+      const saved = portfolio.returns ?? {}
+      const returns = {
+        ...saved,
+        ...(file.months ? { months: { ...saved.months, ...file.months } } : {}),
+        ...(file.periods && !(saved.periods && saved.periods.through > file.through) ? { periods: { through: file.through, values: file.periods } } : {}),
+      }
+      const { error } = await supabase.from('settings').upsert({ key: 'portfolio', value: { ...portfolio, returns } }, { onConflict: 'key' })
+      if (error) return { ok: false, error: friendly(error.message) }
+      revalidatePath('/portal', 'layout')
+      return { ok: true, message: 'Performance now follows Fidelity’s returns.' }
     }
 
     if (file.kind === 'values') {

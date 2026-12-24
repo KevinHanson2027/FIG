@@ -633,6 +633,18 @@ a.portal-action:hover { border-color: var(--ui-line-strong); background: var(--u
   .snapshot-returns { grid-template-columns: repeat(2, auto); gap: 16px 24px; }
 }
 
+/* ---------- Performance: Fidelity's returns under the chart ---------- */
+.perf-official { margin-top: 16px; padding-top: 16px; border-top: 1px solid var(--ui-line); }
+.perf-official h3 { font-family: inherit; font-size: var(--fs-label); font-weight: 500; color: var(--ui-muted); }
+.perf-official dl { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px 8px; margin: 12px 0 0; }
+.perf-official :is(dt, dd) { margin: 0; font-size: var(--fs-label); color: var(--ui-muted); white-space: nowrap; font-variant-numeric: tabular-nums; }
+.perf-official dt + dd { margin: 2px 0; font-size: var(--fs-body); font-weight: 600; }
+@media (max-width: 640px) {
+  .perf-official dl { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  figure > .chart-controls .ui-segmented { display: flex; width: 100%; }
+  figure > .chart-controls .ui-segmented button { flex: 1 1 auto; min-width: 0; padding-left: 4px; padding-right: 4px; }
+}
+
 /* ---------- Biggest movers ---------- */
 .movers-name { max-width: 260px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 @media (max-width: 640px) {

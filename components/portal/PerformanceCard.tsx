@@ -1,22 +1,21 @@
 'use client'
 // Portfolio → Overview: how the fund and the S&P 500 have moved over a range.
-// One point a day is saved each weekday evening; the last point is live.
+// Finished months match Fidelity's returns (lib/track-record.ts); the last point is live.
 import { useMemo, useState } from 'react'
 import { ChartLine } from 'lucide-react'
 import { day, dayET, money, pct, todayET } from '@/lib/format'
 import { monthsBefore } from '@/lib/periods'
+import type { officialReturns, TrackPoint } from '@/lib/track-record'
 import type { Quote } from '@/lib/types'
 import { VIZ } from '@/lib/viz'
 import { LineChart } from './charts'
 import { usePortfolio } from './LivePortfolio'
 import { useLiveQuotes } from './live-quotes'
 import { Card, EmptyState } from './ui'
-
-/** The fund's value and SPY on one day. */
-export type DayValue = { date: string; fund: number; spy: number | null }
+import { Signed } from './SnapshotCard'
 
 const RANGES: { id: string; months: number }[] = [
-  { id: '1M', months: 1 }, { id: '3M', months: 3 }, { id: '6M', months: 6 }, { id: 'YTD', months: 0 }, { id: '1Y', months: 12 }, { id: '3Y', months: 36 }, { id: '5Y', months: 60 },
+  { id: '1M', months: 1 }, { id: '3M', months: 3 }, { id: '6M', months: 6 }, { id: 'YTD', months: 0 }, { id: '1Y', months: 12 }, { id: '3Y', months: 36 }, { id: '5Y', months: 60 }, { id: '10Y', months: 120 },
 ]
 const SPY = ['SPY']
 
@@ -26,11 +25,12 @@ function since(values: (number | null)[]) {
   return values.map(v => (v !== null && first ? v / first - 1 : null))
 }
 
-export function PerformanceCard({ history, quotes: initial, dividends }: {
-  history: DayValue[]
+export function PerformanceCard({ history, quotes: initial, dividends, official }: {
+  history: TrackPoint[]
   quotes: Record<string, Quote>
   /** The S&P 500 numbers include its dividends. */
   dividends: boolean
+  official: ReturnType<typeof officialReturns>
 }) {
   const portfolio = usePortfolio()
   const spy = useLiveQuotes(SPY, initial).SPY?.price ?? null
@@ -41,15 +41,21 @@ export function PerformanceCard({ history, quotes: initial, dividends }: {
   const now = portfolio.hasValues && portfolio.quotedAt ? dayET(portfolio.quotedAt) : null
   const days = useMemo(() => {
     if (!now || (history.length > 0 && history[history.length - 1].date > now)) return history
-    return [...history.filter(d => d.date !== now), { date: now, fund: portfolio.total, spy }]
+    return [...history.filter(d => d.date !== now), { date: now, fund: portfolio.total, spy, daily: true }]
   }, [history, now, portfolio.total, spy])
 
   const ranges = RANGES
     .map(r => ({ id: r.id, start: r.months ? monthsBefore(today, r.months) : `${Number(today.slice(0, 4)) - 1}-12-31` }))
     .filter(r => days.length > 0 && days[0].date < r.start)
   const start = ranges.find(r => r.id === range)?.start
-  // From the last value on or before the first day.
-  const shown = start ? days.slice(Math.max(0, days.findIndex(d => d.date > start) - 1)) : days
+  const shown = useMemo(() => {
+    // From the last value on or before the first day, or the nearest month's end where there are no daily values.
+    let from = start ? Math.max(0, days.findIndex(d => d.date > start) - 1) : 0
+    if (start && !days[from].daily && Date.parse(days[from + 1].date) - Date.parse(start) < Date.parse(start) - Date.parse(days[from].date)) from++
+    const some = days.slice(from)
+    // Once a view reaches back past the daily values it shows every month's end, so the points stay evenly spaced.
+    return some.some(d => !d.daily) ? some.filter((d, i) => i === 0 || i === some.length - 1 || d.date.slice(0, 7) !== some[i + 1].date.slice(0, 7)) : some
+  }, [days, start])
   const fund = since(shown.map(d => d.fund))
   const index = since(shown.map(d => d.spy))
   const small = Math.max(...[...fund, ...index].map(v => Math.abs(v ?? 0))) < 0.02
@@ -57,7 +63,7 @@ export function PerformanceCard({ history, quotes: initial, dividends }: {
   const percent = (v: number) => pct(v, Math.abs(v * 100 - Math.round(v * 100)) < 1e-6 ? 0 : small ? 2 : 1).replace('-', '−')
 
   return (
-    <Card title="Performance" description={shown.length >= 2 ? `${money(shown[0].fund)} on ${day(shown[0].date)}, ${money(shown[shown.length - 1].fund)} now.` : undefined}>
+    <Card title="Performance" description={shown.length >= 2 ? `Since ${day(shown[0].date)}. The fund is worth ${money(shown[shown.length - 1].fund)} now.` : undefined}>
       {days.length >= 2 ? (
         <>
           <LineChart
@@ -77,7 +83,23 @@ export function PerformanceCard({ history, quotes: initial, dividends }: {
               </div>
             ) : undefined}
           />
-          <p className="ui-hint" style={{ marginTop: 8 }}>{dividends && 'Both lines include dividends. '}A new value is saved every weekday evening. Money added to or taken out of the fund shows up as a move.</p>
+          <p className="ui-hint" style={{ marginTop: 8 }}>{official
+            ? `Through ${day(official.through)} these are Fidelity’s returns. After that they follow what FIG holds, at live prices.`
+            : 'A new value is saved every weekday evening. Money added to or taken out of the fund shows up as a move.'}{dividends && ' Both lines include dividends.'}</p>
+          {official && (
+            <section className="perf-official" aria-label={`Returns through ${day(official.through)}`}>
+              <h3>Returns through {day(official.through)}</h3>
+              <dl>
+                {official.periods.map(p => (
+                  <div key={p.id}>
+                    <dt>{p.id === 'All' ? `Since ${official.since.slice(0, 4)}` : p.id}</dt>
+                    <dd><Signed v={p.fund} /></dd>
+                    <dd>S&amp;P {p.spy === null ? '—' : pct(p.spy, 1).replace('-', '−')}</dd>
+                  </div>
+                ))}
+              </dl>
+            </section>
+          )}
         </>
       ) : (
         <EmptyState icon={<ChartLine size={20} />} title="Performance history is building">

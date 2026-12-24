@@ -405,6 +405,13 @@ export type PortfolioSettings = {
   watch?: string[]
   /** Each purchase behind the current holdings, from Fidelity's activity history. */
   purchases?: PurchaseBook
+  /** Fidelity's own returns, which the performance chart follows. */
+  returns?: FundReturns
+}
+/** Returns as fractions: each month's ("2026-11"), and Fidelity's cumulative ones (1M, YTD, 10Y…) up to `through`. */
+export type FundReturns = {
+  months?: Record<string, number>
+  periods?: { through: string; values: Record<string, number> }
 }
 export type DonationSettings = {
   rate: number

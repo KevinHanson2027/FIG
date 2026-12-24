@@ -234,7 +234,9 @@ Everyone who had the role has it again right away.
   and Heatmap. Closed positions changes when a sale is added. The rest updates on its own:
   - 1D is live. The performance chart, 1M and YTD come from the values the daily job records
     (step 6). To add earlier days, upload a CSV with **Date** and **Value** columns (and **Cash**, if
-    you have it) in **Update from Fidelity**. The S&P 500 beside it includes dividends, because the
+    you have it) in **Update from Fidelity**. Once a month, also upload Fidelity's *Historical
+    returns* and *Periodic returns* (cumulative) there: every finished month then matches
+    Fidelity exactly, and money added or taken out doesn't count as a gain or loss. The S&P 500 beside it includes dividends, because the
     fund's value does.
   - **Allocation** first compares FIG with the Dow Jones U.S. Total Market Index the way Fidelity
     does: stocks and funds only, by standard sector. The index's weights come from a fund that

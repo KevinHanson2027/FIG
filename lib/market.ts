@@ -190,7 +190,9 @@ export async function getHistory(symbol: string, range: HistoryRange = '1y', pri
   const key = `${symbol.toUpperCase()}|${range}|${priceOnly ? 'price' : 'adj'}`
   const hit = recentHistory.get(key)
   if (hit) return hit
-  const url = `https://query2.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(symbol)}?range=${range}&interval=1d`
+  // Asked for "max", Yahoo answers with one price a month; asked from 1970, with one a day.
+  const span = range === 'max' ? `period1=0&period2=${Math.floor(Date.now() / 1000)}` : `range=${range}`
+  const url = `https://query2.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(symbol)}?${span}&interval=1d`
   try {
     const res = await yahoo(url)
     if (!res.ok) return null

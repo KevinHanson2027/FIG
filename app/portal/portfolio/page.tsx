@@ -11,7 +11,8 @@ import { withoutSale, type SoldHolding } from '@/lib/closed'
 import { loadSectorMixes } from '@/lib/benchmark'
 import { getHistory, getNews, getQuotes } from '@/lib/market'
 import { day, priceTime, stamp, todayET } from '@/lib/format'
-import type { FidelitySync, Holding, Snapshot } from '@/lib/types'
+import { officialReturns, trackRecord, type TrackPoint } from '@/lib/track-record'
+import type { FidelitySync, FundReturns, Holding } from '@/lib/types'
 import { Card, Notice, PageHeader } from '@/components/portal/ui'
 import { AllocationCharts, IndexComparison } from '@/components/portal/Allocation'
 import { LiveHoldings } from '@/components/portal/HoldingsTable'
@@ -20,7 +21,7 @@ import { HoldingsImportButton } from '@/components/portal/HoldingsImportButton'
 import { LivePortfolioHeatmap } from '@/components/portal/PortfolioHeatmap'
 import { MoversCard } from '@/components/portal/MoversCard'
 import { NewsFeed } from '@/components/portal/NewsFeed'
-import { PerformanceCard, type DayValue } from '@/components/portal/PerformanceCard'
+import { PerformanceCard } from '@/components/portal/PerformanceCard'
 import { PortfolioSnapshot, SnapshotSkeleton } from '@/components/portal/PortfolioSnapshot'
 import { AllocationBars } from '@/components/portal/SnapshotCard'
 import { PortfolioTabs } from '@/components/portal/SectionTabs'
@@ -154,6 +155,8 @@ export default async function PortfolioPage({ searchParams }: { searchParams: { 
   }
 
   const [snapshots, settings] = await Promise.all([loadSnapshots(), getSettings()])
+  const { returns } = settings.portfolio
+  const track = trackRecord(snapshots, returns)
 
   return (
     <LivePortfolio seed={seed}>
@@ -168,12 +171,12 @@ export default async function PortfolioPage({ searchParams }: { searchParams: { 
       )}
 
       <Suspense fallback={<SnapshotSkeleton />}>
-        <PortfolioSnapshot snapshots={snapshots} settings={settings.portfolio} canEdit={access.canManagePpg} />
+        <PortfolioSnapshot snapshots={track.map(p => ({ snapshot_date: p.date, total_value: p.fund, benchmark_close: p.spy }))} settings={settings.portfolio} canEdit={access.canManagePpg} />
       </Suspense>
 
       <div className="ui-stack">
         <div className="ui-grid ui-grid-main">
-          <Suspense fallback={<Loading height={420} />}><Performance snapshots={snapshots} /></Suspense>
+          <Suspense fallback={<Loading height={420} />}><Performance track={track} returns={returns} /></Suspense>
           <Card title="Allocation" description={portfolio.hasValues ? 'Share of total value by sector' : 'Number of holdings by sector'}
             actions={portfolio.hasValues ? <Link href="/portal/portfolio?tab=allocation" className="ui-link ui-small">See more</Link> : undefined}>
             <AllocationBars />
@@ -195,17 +198,17 @@ async function IndexSection({ holdings }: { holdings: Holding[] }) {
   return <IndexComparison {...await loadSectorMixes(holdings)} />
 }
 
-async function Performance({ snapshots }: { snapshots: Snapshot[] }) {
+async function Performance({ track, returns }: { track: TrackPoint[]; returns?: FundReturns }) {
   // The fund's value includes the dividends it was paid, so the S&P 500 gets its own too. If they don't load, SPY's saved price stands in.
-  const [quotes, spy] = await Promise.all([getQuotes(['SPY']), getHistory('SPY', '10y')])
-  const closes = spy && new Map(spy.dates.map((d, i) => [d, spy.closes[i]]))
-  let last: number | null = null
-  const history: DayValue[] = snapshots.map(s => {
-    const close = closes ? closes.get(s.snapshot_date) : s.benchmark_close
-    last = close ? Number(close) : last // a holiday keeps the day before's
-    return { date: s.snapshot_date, fund: Number(s.total_value), spy: last }
-  })
-  return <PerformanceCard history={history} quotes={quotes} dividends={spy !== null} />
+  const [quotes, spy] = await Promise.all([getQuotes(['SPY']), getHistory('SPY', 'max')])
+  // The last close on or before a day, so a holiday keeps the day before's.
+  const spyOn = (day: string) => {
+    let lo = 0, hi = spy?.dates.length ?? 0
+    while (lo < hi) { const mid = (lo + hi) >> 1; if (spy!.dates[mid] <= day) lo = mid + 1; else hi = mid }
+    return lo > 0 ? spy!.closes[lo - 1] : null
+  }
+  const history = spy ? track.map(p => ({ ...p, spy: spyOn(p.date) })) : track
+  return <PerformanceCard history={history} quotes={quotes} dividends={spy !== null} official={officialReturns(returns, spyOn)} />
 }
 
 /** Headlines about every stock FIG owns, with a button for each sector. */

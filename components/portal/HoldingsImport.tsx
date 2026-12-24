@@ -3,11 +3,12 @@ import { useMemo, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { ArrowRight, FileSpreadsheet, Upload } from 'lucide-react'
 import { applyHoldingsImport, previewHoldingsImport } from '@/app/portal/portfolio/actions'
-import type { ClosedPlan, DatesPlan, ImportChoices, ImportPlan, PlanUpdate, PositionsPlan, ValuesPlan } from '@/lib/fidelity'
+import type { ClosedPlan, DatesPlan, ImportChoices, ImportPlan, PlanUpdate, PositionsPlan, ReturnsPlan, ValuesPlan } from '@/lib/fidelity'
 import { day, money, num, todayET } from '@/lib/format'
 import { PORTFOLIO_LEVEL } from '@/lib/portfolio'
 import { Modal } from './Modal'
 import { useToast } from './feedback'
+import { Signed } from './SnapshotCard'
 import { StockLogo } from './StockLogo'
 import { Notice } from './ui'
 
@@ -106,7 +107,7 @@ export function HoldingsImport({ sectors, lastUpload, onClose }: {
   const changes = plan?.kind === 'positions'
     ? plan.updates.length + plan.added.length + [...sell].filter(id => !Object.values(added).some(a => a.matchId === id)).length + (plan.cash.before !== plan.cash.after ? 1 : 0)
     : plan?.kind === 'closed' ? (plan.partial ? 0 : plan.added.filter(a => sales[a.key]?.sold_on).length)
-    : plan?.kind === 'dates' ? dates.size : plan?.days ?? 0
+    : plan?.kind === 'dates' ? dates.size : plan?.kind === 'returns' ? plan.list.length : plan?.days ?? 0
   const nothing = plan !== null && plan.kind !== 'positions' && changes === 0
 
   return (
@@ -148,7 +149,7 @@ export function HoldingsImport({ sectors, lastUpload, onClose }: {
             <li><strong>Shares, cost, bonds and cash:</strong> on Fidelity.com open <em>Accounts → Positions</em> and use the download icon. Do this after every trade.</li>
             <li><strong>Each purchase, with its date and price:</strong> open <em>Activity &amp; Orders → History</em>, choose the longest date range, and download. Do this after buying or selling. A spreadsheet with <em>Symbol</em>, <em>Date</em>, <em>Shares</em> and <em>Cost</em> columns, saved as CSV, works too.</li>
             <li><strong>What FIG sold:</strong> under <em>Accounts → Positions</em>, change the view to <em>Closed positions</em>, set the timeframe to <em>Custom</em> from 01/01/2013 to today, click Apply, and use the download icon.</li>
-            <li><strong>Past fund values:</strong> a spreadsheet with <em>Date</em> and <em>Value</em> columns, saved as CSV, fills in the performance chart.</li>
+            <li><strong>The fund&apos;s returns:</strong> on Fidelity&apos;s performance page, download <em>Historical returns</em> and <em>Periodic returns</em> (cumulative). Do this once a month so the performance chart matches Fidelity.</li>
           </ol>
           <p className="ui-hint" style={{ marginTop: 12 }}>You review every change before anything is saved. Account numbers are never stored.</p>
         </>
@@ -160,13 +161,29 @@ export function HoldingsImport({ sectors, lastUpload, onClose }: {
       ) : plan.kind === 'dates' ? (
         <DatesPreview plan={plan} dates={dates} setDates={setDates} />
       ) : (
-        <ValuesPreview plan={plan} />
+        plan.kind === 'returns' ? <ReturnsPreview plan={plan} /> : <ValuesPreview plan={plan} />
       )}
     </Modal>
   )
 }
 
 /** The fund's value on past days, for the performance chart. */
+function ReturnsPreview({ plan }: { plan: ReturnsPlan }) {
+  const month = (m: string) => new Date(`${m}-01T00:00:00Z`).toLocaleDateString('en-US', { timeZone: 'UTC', month: 'short', year: 'numeric' })
+  return (
+    <div>
+      <div className="import-summary">
+        <span><strong>Fidelity’s returns</strong> through {day(plan.through)}</span>
+        {plan.since && <span>{plan.months} months, from {month(plan.since)}</span>}
+      </div>
+      <dl className="ui-dl">
+        {plan.list.map(r => [<dt key={r.label}>{plan.since ? month(r.label) : r.label === 'All' ? 'Since the start' : r.label}</dt>, <dd key={`${r.label}-v`}><Signed v={r.value} /></dd>])}
+      </dl>
+      <p className="ui-small" style={{ lineHeight: 1.6, marginTop: 12 }}>The performance chart will follow these. No holdings change.</p>
+    </div>
+  )
+}
+
 function ValuesPreview({ plan }: { plan: ValuesPlan }) {
   return (
     <div>
