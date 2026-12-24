@@ -1,5 +1,5 @@
 -- =====================================================================
--- FIG App — Supabase Database Schema v8 (Member Portal)
+-- FIG App — Supabase Database Schema v9 (Member Portal)
 -- ---------------------------------------------------------------------
 -- HOW TO RUN: Supabase Dashboard → SQL Editor → New query → paste this
 -- whole file → Run.
@@ -580,6 +580,22 @@ create table if not exists public.placements (
 );
 create index if not exists placements_class_idx on public.placements (class_year desc, sort_order, name);
 
+-- v9: what each card on the page shows. The title, LinkedIn and photo come
+-- from the linked profile. The columns here are for people who aren't on
+-- the roster, or to show something else ("Former Co-President" before
+-- graduation). company_url is for companies lib/companies.ts doesn't know.
+alter table public.placements add column if not exists company_url  text;
+alter table public.placements add column if not exists fig_title    text;
+alter table public.placements add column if not exists linkedin_url text;
+alter table public.placements add column if not exists headshot_url text;
+alter table public.placements drop constraint if exists placements_details_check;
+alter table public.placements add constraint placements_details_check check (
+  (company_url is null or (company_url ~* '^https?://[^[:space:]]+$' and length(company_url) <= 300))
+  and (linkedin_url is null or (linkedin_url ~* '^https?://([a-z]{2,3}\.)?linkedin\.com/' and length(linkedin_url) <= 300))
+  and (headshot_url is null or (headshot_url ~* '^(/|https?://)' and length(headshot_url) <= 600))
+  and (fig_title is null or length(fig_title) <= 120)
+);
+
 -- v7: notes to whoever maintains the website, sent from the portal.
 create table if not exists public.site_feedback (
   id         uuid primary key default gen_random_uuid(),
@@ -978,11 +994,12 @@ drop trigger if exists candidates_before_write on public.candidates;
 create trigger candidates_before_write before insert or update on public.candidates
   for each row execute function public.candidates_before_write();
 
--- Placements: tidy the text; a member's own entry takes its name and class
--- from their profile, and only editors can re-point an entry to someone else.
+-- Placements: tidy the text; an entry linked to a member takes its name and
+-- class from their profile. Members change their own role and company; only
+-- editors can set the other details or re-point an entry to someone else.
 -- A new entry added by name (e.g. a pasted class list) is linked to the one
--- member with that name and class who has no entry yet, so it shows on
--- their My Profile instead of them adding a second one.
+-- member with that name who has no entry yet, unless the roster says they are
+-- in another class. New entries go to the end of their class.
 create or replace function public.placements_before_write() returns trigger
 language plpgsql security definer set search_path = '' as $$
 declare
@@ -993,13 +1010,26 @@ begin
   new.name := trim(new.name);
   new.role := trim(new.role);
   new.company := trim(new.company);
-  if tg_op = 'UPDATE' and auth.uid() is not null and not public.can_edit_page('placements') then
-    new.member_id := old.member_id;
+  new.company_url := nullif(trim(new.company_url), '');
+  new.fig_title := nullif(trim(new.fig_title), '');
+  new.linkedin_url := nullif(trim(new.linkedin_url), '');
+  new.headshot_url := nullif(trim(new.headshot_url), '');
+  if auth.uid() is not null and not public.can_edit_page('placements') then
+    if tg_op = 'UPDATE' then
+      new.member_id := old.member_id;         new.sort_order := old.sort_order;
+      new.fig_title := old.fig_title;         new.linkedin_url := old.linkedin_url;
+      new.headshot_url := old.headshot_url;
+    else
+      new.sort_order := 0;       new.fig_title := null;
+      new.linkedin_url := null;  new.headshot_url := null;
+    end if;
   end if;
   if tg_op = 'INSERT' and new.member_id is null then
     select array_agg(m.id) into v_match
       from public.members_directory m
-     where lower(trim(m.name)) = lower(new.name) and m.class_year = new.class_year
+     where lower(trim(m.name)) = lower(new.name)
+       and coalesce(m.class_year, new.class_year) = new.class_year
+       and m.status in ('active', 'alumni')
        and not exists (select 1 from public.placements p where p.member_id = m.id);
     if cardinality(v_match) = 1 then new.member_id := v_match[1]; end if;
   end if;
@@ -1008,6 +1038,10 @@ begin
       from public.members_directory m where m.id = new.member_id;
     new.name := coalesce(v_name, new.name);
     new.class_year := coalesce(v_year, new.class_year);
+  end if;
+  if tg_op = 'INSERT' and new.sort_order = 0 then
+    select coalesce(max(p.sort_order), 0) + 1 into new.sort_order
+      from public.placements p where p.class_year = new.class_year;
   end if;
   return new;
 end $$;
@@ -1539,6 +1573,26 @@ language sql stable security definer set search_path = '' as $$
    order by s.sort_order nulls last, h.ticker nulls last
 $$;
 
+-- Public website: the cards on the Placements page. Visitors can't read the
+-- roster's alumni, so this hands out what a card shows, only for people on
+-- the page. Alumni titles start with "Former". An active member who hides
+-- their profile from the website is listed without their photo and links.
+create or replace function public.public_placements()
+returns table (id uuid, name text, class_year integer, role text, company text, company_url text,
+               title text, linkedin_url text, headshot_url text, sort_order integer)
+language sql stable security definer set search_path = '' as $$
+  select p.id, p.name, p.class_year, p.role, p.company, p.company_url,
+         coalesce(p.fig_title,
+                  case when m.status = 'alumni' and m.title !~* '^former ' then 'Former ' || m.title
+                       else nullif(m.title, '') end),
+         coalesce(p.linkedin_url, nullif(m.linkedin_url, '')),
+         coalesce(p.headshot_url, nullif(m.headshot_url, '')),
+         p.sort_order
+    from public.placements p
+    left join public.members_directory m
+      on m.id = p.member_id and (m.status = 'alumni' or (m.status = 'active' and m.is_public))
+$$;
+
 -- Shared validation for the public forms.
 create or replace function public.check_contact(p_name text, p_email text)
 returns void language plpgsql immutable set search_path = '' as $$
@@ -1764,6 +1818,7 @@ grant execute on function public.approve_member(uuid, boolean)              to a
 grant execute on function public.check_in(text)                             to authenticated;
 grant execute on function public.submit_referral(text, text, integer, text, text) to authenticated;
 grant execute on function public.public_holdings() to anon, authenticated;
+grant execute on function public.public_placements() to anon, authenticated;
 grant execute on function public.submit_interest(text, text, integer, text, text, text) to anon, authenticated;
 grant execute on function public.submit_application(text, text, integer, text, text, text, text, text, jsonb) to anon, authenticated;
 grant execute on function public.request_access(text, text, text, integer, text) to anon, authenticated;
@@ -1882,6 +1937,90 @@ begin
     ('Margaux Doran',     2026, 'Wealth Management Intern',                     'UBS',                11),
     ('Caleb Birchem',     2026, 'Sales Development Representative',             'GreenIRR',           12);
   insert into public.app_migrations (id) values ('seed_placements_v1');
+end $$;
+
+-- v9: the running list of placements as of December 2026: the Classes of 2027
+-- and 2028. Everyone is linked to their roster entry (under either spelling),
+-- which gives their card its photo and LinkedIn; the Class of 2026, already
+-- listed by name, is linked too. The Class of 2027 has handed over, so their
+-- titles say "Former". Waits until the roster has been loaded.
+do $$
+declare
+  p record;
+  v_members uuid[];
+  v_entry uuid;
+begin
+  if exists (select 1 from public.app_migrations where id = 'seed_placements_v2')
+     or not exists (select 1 from public.members_directory) then return; end if;
+
+  update public.placements e
+     set member_id = m.id
+    from public.members_directory m
+   where e.class_year = 2026 and e.member_id is null and m.status in ('active', 'alumni')
+     and lower(trim(m.name)) in (lower(e.name), case e.name when 'Matthew Byrnes' then 'matt byrnes' end)
+     and not exists (select 1 from public.placements x where x.member_id = m.id);
+
+  for p in select * from (values
+    (2027, 1, 'Kevin Hanson', null, 'Mastercard', 'Product Management', 'Former Co-President'),
+    (2027, 2, 'Thomas Fitzmaurice', 'Tommy Fitzmaurice', 'KPMG', 'Audit', 'Former Co-President'),
+    (2027, 3, 'Anthony Terrano', null, 'EY', 'Audit', 'Former Energy & Utilities Portfolio Manager'),
+    (2027, 4, 'Spencer Lund', null, 'VanEck', 'Quantitative Analyst Intern', 'Former Technology Portfolio Manager'),
+    (2027, 5, 'James Kates', null, 'Gemspring Capital', 'Business Development Analyst', 'Former Industrials & Materials Portfolio Manager'),
+    (2027, 6, 'Craig Raskin', null, 'Santander', 'Leveraged Loan and High Yield Trading Analyst', 'Former Fixed Income Portfolio Manager'),
+    (2027, 7, 'Juliana Elloian', 'Julianna Elloian', 'Deloitte', 'Strategy Consulting Analyst', 'Former Industrials & Materials Analyst'),
+    (2027, 8, 'Gregg Bursey', null, 'J.P. Morgan', 'Commercial & Investment Banking Summer Analyst', 'Former Financials Portfolio Manager'),
+    (2027, 9, 'Will Kelley', null, 'Arax Advisory Partners', 'Wealth Management Intern', 'Former Consumers Portfolio Manager'),
+    (2027, 10, 'Nicholas Guariniello', 'Nicholas Guarinello', 'EY', 'Assurance Intern', 'Former Real Estate Portfolio Manager'),
+    (2027, 11, 'John Beam', null, 'Northwestern Mutual', 'Financial Representative', 'Former Consumers Analyst'),
+    (2027, 12, 'Patrick O''Connell', null, 'Hudson Valley Economic Development Corporation', 'Intern', 'Former Technology Analyst'),
+    (2027, 13, 'Ryan Spero', null, 'American Express', 'Financial Analyst', 'Former Energy & Utilities Analyst'),
+    (2027, 14, 'Cole Puccini', null, 'Churchill Asset Management', 'Private Credit Intern', 'Former Industrials & Materials Analyst'),
+    (2027, 15, 'Kaylie McMillan', null, 'Foundations Financial Partners', 'Financial Advisor Intern', 'Former Healthcare Analyst'),
+    (2027, 16, 'Chase Danielson', null, 'Finario', 'Inside Sales Intern', null),
+    (2027, 17, 'Eben Andrews', null, 'Jordan Park Group', 'Summer Analyst', 'Former Industrials & Materials Analyst'),
+    (2027, 18, 'Sarah Gibney', null, 'Principal Financial Group', 'Group Benefits & Protection Intern', 'Former Industrials & Materials Analyst'),
+    (2027, 19, 'Joseph LaPella IV', 'Joseph LaPella', 'Alterra Property Group', 'IOS Acquisitions Analyst', 'Former Real Estate Analyst'),
+    (2027, 20, 'James McKenna', null, '9091 Sports Agency', 'Basketball Strategy and Operations Intern', 'Former Fixed Income Analyst'),
+    (2027, 21, 'Matthew Borella', null, 'International Alliance Associates Limited', 'Analyst', 'Former Financials Analyst'),
+    (2027, 22, 'Liam Collins', null, 'Clean N'' Go Powerwashing', 'Founder/Owner', 'Former Consumers Analyst'),
+    (2027, 23, 'Matthew Morin', 'Matt Morin', 'PwC', 'Tax', 'Former Healthcare Analyst'),
+    (2028, 1, 'Preet Patel', null, 'Piper Sandler', 'Investment Banking Summer Analyst', null),
+    (2028, 2, 'Luke Meierjohan', null, 'UBS', 'Investment Banking Summer Analyst', null),
+    (2028, 3, 'Preston Biedenkapp', null, 'UBS', 'Investment Banking Summer Analyst', null),
+    (2028, 4, 'Patrick Donohue', null, 'Oppenheimer', 'Investment Banking Summer Analyst', null),
+    (2028, 5, 'Mark Costolo', 'William Costolo', 'RBC', 'Corporate Banking Summer Analyst', null),
+    (2028, 6, 'Charlie Brenneman', 'Charles Brenneman', 'BNP Paribas', 'S&T Summer Analyst', null),
+    (2028, 7, 'Olivia Tedeschi-Moran', 'Olivia Tedeschi Moran', 'Morgan Stanley', 'Investment Management Summer Analyst', null),
+    (2028, 8, 'Grace Hall', null, 'BDO', 'Assurance Summer Intern', null),
+    (2028, 9, 'Sean Kramer', null, 'Canaccord Genuity', 'Investment Banking Summer Analyst', null),
+    (2028, 10, 'Patrick Reuss', null, 'Goldman Sachs Ayco', 'Asset & Wealth Summer Analyst', null),
+    (2028, 11, 'Drew Fitzgerald', null, 'Gemspring', 'Healthcare Private Equity', null),
+    (2028, 12, 'Michael Fuccione', null, 'UBS', 'Asset Management Summer Analyst', null),
+    (2028, 13, 'Michael Corrigan', null, 'TJX', 'Summer Financial Analyst', null),
+    (2028, 14, 'William Guider', null, 'JLL', 'Real Estate Leasing Intern', null)
+  ) as v(class_year, sort_order, name, other_name, company, role, fig_title) order by class_year, sort_order
+  loop
+    select coalesce(array_agg(m.id), '{}') into v_members from public.members_directory m
+     where lower(trim(m.name)) in (lower(p.name), lower(p.other_name)) and m.status in ('active', 'alumni');
+    if cardinality(v_members) <> 1 then v_members := array[null::uuid]; end if;
+
+    -- Someone who is already on the page keeps their entry.
+    v_entry := null;
+    select e.id into v_entry from public.placements e
+     where e.member_id = v_members[1]
+        or (e.member_id is null and e.class_year = p.class_year and lower(e.name) in (lower(p.name), lower(p.other_name)))
+     order by e.member_id nulls last limit 1;
+    if v_entry is null then
+      insert into public.placements (member_id, name, class_year, role, company, sort_order, fig_title)
+      values (v_members[1], p.name, p.class_year, p.role, p.company, p.sort_order, p.fig_title);
+    else
+      update public.placements
+         set member_id = coalesce(member_id, v_members[1]), sort_order = p.sort_order, fig_title = coalesce(fig_title, p.fig_title)
+       where id = v_entry;
+    end if;
+  end loop;
+
+  insert into public.app_migrations (id) values ('seed_placements_v2');
 end $$;
 
 -- v7: FIG was founded in 2005 (see the constitution). The homepage had the

@@ -2,25 +2,29 @@ import type { Metadata } from 'next'
 import Link from 'next/link'
 import { getPageText } from '@/lib/getPageContent'
 import { createClient } from '@/lib/supabase/server'
-import { groupByClass, legacyPlacements } from '@/lib/placements'
-import type { Placement } from '@/lib/types'
+import { groupByClass, legacyPlacements, plainPlacement } from '@/lib/placements'
+import type { PublicPlacement } from '@/lib/types'
+import { PlacementTile } from '@/components/public/PlacementTile'
 
 export const metadata: Metadata = {
   title: 'Placements',
   description: 'Where Fairfield Investment Group members and alumni work and intern, class by class.',
 }
 
-export default async function PlacementsPage() {
+/** Everyone on the page. A database behind the code still shows a list: names
+ *  and companies without photos before schema v9, and the Class of 2026 list
+ *  the About page had before v7. */
+async function getPlacements(): Promise<PublicPlacement[]> {
   const supabase = await createClient()
-  const [c, { data, error }] = await Promise.all([
-    getPageText('placements'),
-    supabase.from('placements').select('id, name, class_year, role, company, sort_order'),
-  ])
-  // Until supabase/schema.sql (v7) has run there is no placements table:
-  // show the Class of 2026 list the About page had.
-  const list = error ? legacyPlacements() : (data ?? []) as Pick<Placement, 'id' | 'name' | 'class_year' | 'role' | 'company' | 'sort_order'>[]
+  const { data, error } = await supabase.rpc('public_placements')
+  if (!error) return data as PublicPlacement[]
+  const plain = await supabase.from('placements').select('id, name, class_year, role, company, sort_order')
+  return plain.error ? legacyPlacements() : plain.data.map(plainPlacement)
+}
+
+export default async function PlacementsPage() {
+  const [c, list] = await Promise.all([getPageText('placements'), getPlacements()])
   const classes = groupByClass(list)
-  const firms = new Set(list.map(p => p.company.toLowerCase())).size
 
   return (
     <>
@@ -36,13 +40,6 @@ export default async function PlacementsPage() {
       <section className="placements-intro">
         <h2>{c('intro_title')}</h2>
         <p>{c('intro_text')}</p>
-        {list.length > 0 && (
-          <dl className="placements-stats">
-            <div><dt>Placements</dt><dd>{list.length}</dd></div>
-            <div><dt>Firms</dt><dd>{firms}</dd></div>
-            <div><dt>{classes.length === 1 ? 'Class' : 'Classes'}</dt><dd>{classes.length}</dd></div>
-          </dl>
-        )}
       </section>
 
       <section className="placements-classes" aria-label="Placements by class">
@@ -52,13 +49,7 @@ export default async function PlacementsPage() {
           <div key={cls.year} className="placements-class">
             <h3>Class of {cls.year}</h3>
             <ul className="placements-grid">
-              {cls.items.map(p => (
-                <li key={p.id} className="placement-card">
-                  <span className="placement-company">{p.company}</span>
-                  <span className="placement-name">{p.name}</span>
-                  <span className="placement-role">{p.role}</span>
-                </li>
-              ))}
+              {cls.items.map(p => <PlacementTile key={p.id} p={p} photos={cls.items.some(x => x.headshot_url)} />)}
             </ul>
           </div>
         ))}

@@ -222,9 +222,22 @@ export type Placement = {
   class_year: number
   role: string
   company: string
+  /** The company's website, when lib/companies.ts doesn't know it. */
+  company_url: string | null
+  /** These three come from the linked profile unless an editor typed one here. */
+  fig_title: string | null
+  linkedin_url: string | null
+  headshot_url: string | null
   sort_order: number
   created_at: string
   updated_at: string
+}
+
+/** One card on the Placements page, with the profile's details filled in
+ *  (the database's public_placements function). */
+export type PublicPlacement = Pick<Placement, 'id' | 'name' | 'class_year' | 'role' | 'company' | 'company_url' | 'linkedin_url' | 'headshot_url' | 'sort_order'> & {
+  /** Their FIG title, such as "Former Co-President". */
+  title: string | null
 }
 
 export type FeedbackKind = 'bug' | 'change' | 'idea'

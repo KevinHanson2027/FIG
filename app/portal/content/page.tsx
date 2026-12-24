@@ -1,10 +1,10 @@
 import { requireMember } from '@/lib/auth'
 import { createClient } from '@/lib/supabase/server'
 import { PAGES, PPG_PAGES } from '@/lib/cms'
-import type { Placement, Report } from '@/lib/types'
+import type { Placement, PublicPlacement, Report } from '@/lib/types'
 import { NoAccess, PageHeader, Tabs } from '@/components/portal/ui'
 import PageEditor from './PageEditor'
-import PlacementsManager from './PlacementsManager'
+import PlacementsManager, { type RosterPerson } from './PlacementsManager'
 import ReportsManager from './ReportsManager'
 
 export const metadata = { title: 'Website Content' }
@@ -36,8 +36,19 @@ export default async function ContentPage({ searchParams }: { searchParams: { ta
       />
     )
   } else if (tab === 'placements') {
-    const { data, error } = await supabase.from('placements').select('*')
-    body = <PlacementsManager placements={(data ?? []) as Placement[]} ready={!error} />
+    const [entries, cards, roster] = await Promise.all([
+      supabase.from('placements').select('*'),
+      supabase.rpc('public_placements'),
+      supabase.from('members_directory').select('id, name, title, class_year, status, headshot_url, linkedin_url').in('status', ['active', 'alumni']).order('name'),
+    ])
+    body = (
+      <PlacementsManager
+        placements={(entries.data ?? []) as Placement[]}
+        cards={(cards.data ?? []) as PublicPlacement[]}
+        roster={(roster.data ?? []) as RosterPerson[]}
+        ready={!cards.error}
+      />
+    )
   } else {
     const { data } = await supabase.from('reports').select('*').order('period_date', { ascending: false, nullsFirst: false }).order('created_at', { ascending: false })
     body = <ReportsManager reports={(data ?? []) as Report[]} />

@@ -1,8 +1,8 @@
 'use client'
-import { useEffect, useRef, useState } from 'react'
 import { Banknote, Landmark, Layers } from 'lucide-react'
 import { logoUrl } from '@/lib/logos'
 import type { AssetType } from '@/lib/types'
+import { useImageFailed } from '@/components/useImageFailed'
 
 /** A company's logo beside its ticker. Funds, bonds and cash get a plain icon
  *  so names still line up, and a stock whose logo can't be found gets its
@@ -14,20 +14,14 @@ export function StockLogo({ symbol, name, type = 'equity', size = 32 }: {
   size?: number
 }) {
   const src = type === 'cash' ? null : logoUrl(symbol, name, type)
-  const [failed, setFailed] = useState<string | null>(null)
-  const img = useRef<HTMLImageElement>(null)
-
-  // An image can fail before React is ready to hear about it.
-  useEffect(() => {
-    if (src && img.current?.complete && img.current.naturalWidth === 0) setFailed(src)
-  }, [src])
+  const { ref, failed, onError } = useImageFailed(src)
 
   const style = size === 32 ? undefined : { width: size, height: size, borderRadius: Math.round(size / 4) }
-  if (src && failed !== src) {
+  if (src && !failed) {
     return (
       <span className="stock-logo" style={style} aria-hidden>
         {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img ref={img} src={src} alt="" width={size} height={size} loading="lazy" decoding="async" onError={() => setFailed(src)} />
+        <img ref={ref} src={src} alt="" width={size} height={size} loading="lazy" decoding="async" onError={onError} />
       </span>
     )
   }

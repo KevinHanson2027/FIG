@@ -174,8 +174,8 @@ Everything else is self-serve. Members edit their own name, photo, bio and Linke
 **My Profile**, which shows a live preview of their member card and bio page and goes live when
 they click **Publish**. Photos should be professional headshots from a FIG photo session or taken
 by Fairfield; the upload box says so. Members also add their internship or job under **My Profile
-→ Internship or job**, and it appears on the Placements page under their class. Every change is
-recorded in **Control Panel → Activity**.
+→ Internship or job**, and it appears on the Placements page under their class with their photo and
+LinkedIn. Every change is recorded in **Control Panel → Activity**.
 
 ## Roles
 
@@ -220,11 +220,17 @@ A member can have several. Everyone is an **Analyst**.
   behind the Apply button on Get Involved; leave it blank to use the built-in application).
   New candidates go into the current semester's cycle unless recruiting names one. Schedule interviews from a candidate's card;
   interviewers fill in scorecards under **Sector Workspace → Interviews**.
-- **Placements:** the public Placements page lists internships and jobs by class (name, role,
-  company), newest class first, above the **Past Placements** logo wall. Members add their own
-  from My Profile. Marketing or a co-president can add the rest under **Website → Placements**:
-  **Add placement** for one, or **Paste a list** for a whole class straight from a spreadsheet
-  (columns Name, Role, Company; a `Class of 2027` line sets the class for the lines below it).
+- **Placements:** the public Placements page has a card for each person, newest class first:
+  photo, name, FIG title, LinkedIn, and their company's logo and name (which link to its website)
+  with their role. The **Past Placements** logo wall is below. Members add their own from My
+  Profile. Marketing or a co-president can add the rest under **Website → Placements**:
+  - **Add placement** adds one person. Pick their roster profile and the photo, LinkedIn and title
+    come from it. The title gets “Former” in front when they graduate; type a **FIG title** to
+    show something else. For someone who isn't on the roster, fill in the details there.
+  - **Paste a list** adds a whole list, one person per line: `Name - Company, Role`. Rows from a
+    spreadsheet work too, and a `Class of 2028` line sets the class for the lines below it.
+    Anyone already on the page is left out, so you can paste a running list again as it grows.
+  - The list shows what a card is missing, such as **No photo or LinkedIn yet**.
 - **Website feedback:** anyone can send a bug, change or idea from the sidebar. It's emailed to
   `SITE_OWNER_EMAIL` (or the co-presidents) and listed in **Control Panel → Website feedback**,
   where **Copy open feedback** copies every open request as plain text for whoever makes the
@@ -278,9 +284,12 @@ Gmail should be owned by a shared FIG account or passed to the incoming co-presi
   (step 1).
 - **A stock shows a letter instead of its logo** — no logo was found for it. Save one as
   `public/logos/TICKER.webp` (96 × 96 px) and add the ticker to the list in `lib/logos.ts`.
+- **A company on the Placements page shows a letter instead of its logo** — add its website under
+  **Website → Placements** (the pencil). To use a different logo, save it in
+  `public/logos/companies` (96 × 96 px, `.webp`) and add the company to `lib/companies.ts`.
 - **Website → Placements, My Profile's internship box or Website feedback says the database needs
   its latest update** — run `supabase/schema.sql` (step 1). Until then the Placements page shows
-  the Class of 2026 list.
+  names and companies without photos.
 - **A dash instead of a number on the Overview or Calendar** — that source didn't answer (they're
   free public feeds). It fills in again on its own, usually within a few hours.
 - **A holding is listed twice after an import** (e.g. a bond entered by hand) — in the preview,
@@ -307,6 +316,11 @@ Gmail should be owned by a shared FIG account or passed to the incoming co-presi
   decides which one a holding gets. A new stock gets its logo from `/api/logo/TICKER` (the icon of
   the company's own website), so nothing has to be added after a buy. Funds, government bonds and
   cash show a plain icon.
+- **Placements page:** `lib/companies.ts` holds each company's website and logo
+  (`public/logos/companies`); a company that isn't in it uses the website typed with the placement
+  and `/api/logo/WEBSITE`. The database's `public_placements()` fills in photos, LinkedIn and
+  titles from the roster, including alumni, whose profiles visitors can't read. Headshots go
+  through `next/image`, so a 10 MB photo isn't sent to every visitor.
 - **Add a role:** add it to the role check constraints and helper functions in `schema.sql`, to
   `Role` in `lib/types.ts`, and to `ROLES`/`getAccess` in `lib/roles.ts`.
 - **Add an editable website field:** add it to `lib/cms.ts` and read it on the page with

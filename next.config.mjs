@@ -1,7 +1,19 @@
+const storage = process.env.NEXT_PUBLIC_SUPABASE_URL
+
 /** @type {import('next').NextConfig} */
 const nextConfig = {
-  // No images.remotePatterns: nothing uses next/image, and a *.supabase.co
-  // pattern let anyone push images from any Supabase project through our optimizer.
+  // The Placements page shows headshots with next/image, which resizes them
+  // (some originals are over 10 MB). Only this project's own storage is allowed:
+  // a *.supabase.co pattern would let anyone push images from any Supabase
+  // project through our optimizer.
+  images: {
+    remotePatterns: storage
+      ? [{ protocol: 'https', hostname: new URL(storage).hostname, pathname: '/storage/v1/object/public/**' }]
+      : [],
+    deviceSizes: [640, 828, 1200],
+    imageSizes: [128, 256, 384],
+    minimumCacheTTL: 31 * 86_400,
+  },
 
   // The old shared-key admin panel and member hub now live in the member portal.
   async redirects() {

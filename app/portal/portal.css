@@ -604,11 +604,15 @@ a.portal-action:hover { border-color: var(--ui-line-strong); background: var(--u
 }
 .profile-placement { margin-top: 24px; }
 .placements-admin-class {
-  display: flex; align-items: center; gap: 8px; padding: 12px 24px; background: var(--ui-bg);
+  padding: 12px 24px; background: var(--ui-bg);
   border-top: 1px solid var(--ui-line); border-bottom: 1px solid var(--ui-line);
   font-size: var(--fs-label); font-weight: 600; color: var(--ui-ink);
 }
-.placements-admin-class span { padding: 0 8px; border-radius: 6px; background: var(--ui-hover); color: var(--ui-muted); font-weight: 600; }
+.placements-admin-photo { position: relative; }
+.placements-admin-photo img { width: 100%; height: 100%; object-fit: cover; object-position: 50% 15%; }
+.placements-admin-missing { color: var(--ui-amber); }
+.placements-admin-site { display: flex; align-items: center; gap: 12px; }
+.placements-admin-preview { max-height: 264px; overflow: auto; border: 1px solid var(--ui-line); border-radius: var(--ui-radius); }
 .news-symbol { color: var(--ui-ink); font-weight: 600; }
 
 /* ---------- Password reset: a co-president's personal code ---------- */
