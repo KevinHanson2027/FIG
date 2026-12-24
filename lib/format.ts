@@ -70,6 +70,20 @@ export function day(isoDate: string | null | undefined, withYear = true) {
   })
 }
 
+/** The time between two dates: "4y 8m", "7m" or "12d". */
+export function heldFor(from: string, to: string, sameDay = 'Same day') {
+  const [y1, m1, d1] = from.split('-').map(Number)
+  const [y2, m2, d2] = to.split('-').map(Number)
+  let months = (y2 - y1) * 12 + (m2 - m1) - (d2 < d1 ? 1 : 0)
+  if (months < 1) {
+    const days = Math.round((parseDay(to).getTime() - parseDay(from).getTime()) / 86_400_000)
+    return days <= 0 ? sameDay : `${days}d`
+  }
+  const years = Math.floor(months / 12)
+  months %= 12
+  return years ? `${years}y${months ? ` ${months}m` : ''}` : `${months}m`
+}
+
 export function weekdayDay(isoDate: string) {
   return parseDay(isoDate).toLocaleDateString('en-US', { timeZone: 'UTC', weekday: 'short', month: 'short', day: 'numeric' })
 }

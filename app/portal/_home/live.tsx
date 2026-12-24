@@ -11,6 +11,7 @@ import type { MarketLine } from '@/lib/snapshot'
 import type { Quote } from '@/lib/types'
 import { Card, Delta, EmptyState } from '@/components/portal/ui'
 import { LivePrices } from '@/components/portal/LivePrices'
+import { StockLogo } from '@/components/portal/StockLogo'
 import { Tick, usePortfolio } from '@/components/portal/LivePortfolio'
 import { useLiveQuotes } from '@/components/portal/live-quotes'
 import { Signed, SignedMoney, marketMove, marketValue, withQuote } from '@/components/portal/SnapshotCard'
@@ -128,8 +129,13 @@ export function MoversCard() {
               {rows.map(p => (
                 <tr key={p.id}>
                   <td>
-                    <div style={{ fontWeight: 700, color: 'var(--ui-ink)' }}>{p.ticker ?? '—'}</div>
-                    <div className="ui-small ui-muted movers-name">{p.name}</div>
+                    <div className="stock-cell">
+                      <StockLogo symbol={p.ticker} name={p.name} type={p.asset_type} />
+                      <div style={{ minWidth: 0 }}>
+                        <div style={{ fontWeight: 700, color: 'var(--ui-ink)' }}>{p.ticker ?? '—'}</div>
+                        <div className="ui-small ui-muted movers-name">{p.name}</div>
+                      </div>
+                    </div>
                   </td>
                   <td className="num">{p.price !== null ? <Tick value={p.price}>{money(p.price, true)}</Tick> : '—'}</td>
                   <td className="num"><Delta value={p.dayChangePct} /></td>

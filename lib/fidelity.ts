@@ -4,11 +4,15 @@
 //  • Activity history (Activity & Orders → History → Download), or any
 //    spreadsheet saved as CSV with Symbol and Date columns: when each holding
 //    was bought.
+//  • Closed positions (Accounts → Positions → Closed positions → Download):
+//    what each sold stock cost and sold for. The file has one total per stock
+//    and no dates, so new sales are found by comparing totals.
 // Pure functions with no server or browser APIs, so the import preview, the
 // apply step and tests all read files the same way. Account numbers never
 // leave this module; accounts are labelled like "Rollover IRA (…1151)".
 import { day } from '@/lib/format'
-import type { AssetType } from '@/lib/types'
+import { symbolKey } from '@/lib/logos'
+import type { AssetType, ClosedTrade } from '@/lib/types'
 
 /* ---------------------------------------------------------------------
  * CSV and values
@@ -175,7 +179,11 @@ export type DatesFile = {
   symbols: DatedSymbol[]
 }
 
-export type FidelityFile = PositionsFile | DatesFile
+/** One stock's total over all its sales. */
+export type ClosedSymbol = { symbol: string; description: string; cost: number; proceeds: number }
+export type ClosedFile = { kind: 'closed'; asOf: AsOf; accounts: { label: string; symbols: ClosedSymbol[] }[] }
+
+export type FidelityFile = PositionsFile | DatesFile | ClosedFile
 
 const norm = (s: string) => s.toLowerCase().replace(/\((\$|%)\)/g, '').replace(/[^a-z0-9]+/g, ' ').trim()
 
@@ -193,7 +201,7 @@ function columns(header: string[]) {
 
 const DATE_COLUMN = /\b(acquired|acquisition|bought|purchased?|open date|trade date|run date|date)\b/
 
-/** Positions, purchase dates, or null if it isn't a file we understand. */
+/** Positions, closed positions, purchase dates, or null if it isn't a file we understand. */
 export function readFidelityFile(text: string, filename = ''): FidelityFile | null {
   const rows = parseCsv(text)
   for (let i = 0; i < Math.min(rows.length, 40); i++) {
@@ -201,6 +209,7 @@ export function readFidelityFile(text: string, filename = ''): FidelityFile | nu
     const symbol = find('symbol', 'ticker', /\bsymbol\b/, /\bticker\b/)
     if (symbol < 0) continue
     const action = find('action')
+    if (action < 0 && names.includes('proceeds') && find('cost basis', 'cost') >= 0) return readClosed(rows, i, filename)
     const acquired = find(/\b(acquired|acquisition|bought|purchased?)\b/)
     const isPositions = action < 0 && acquired < 0 && names.includes('quantity')
       && (names.includes('current value') || names.includes('cost basis total') || names.includes('last price'))
@@ -254,8 +263,7 @@ function readPositions(rows: string[][], headerIndex: number, filename: string):
     const key = number || name || 'account'
     let acct = accounts.get(key)
     if (!acct) {
-      const label = [name, number ? `(…${number.slice(-4)})` : ''].filter(Boolean).join(' ') || 'Fidelity account'
-      acct = { label, positions: [], cash: 0, cashSources: [], skipped: [], bySymbol: new Map() }
+      acct = { label: accountLabel(name, number), positions: [], cash: 0, cashSources: [], skipped: [], bySymbol: new Map() }
       accounts.set(key, acct)
     }
 
@@ -329,6 +337,35 @@ function readPositions(rows: string[][], headerIndex: number, filename: string):
     asOf: readAsOf(rows, filename),
     accounts: [...accounts.values()].map(({ bySymbol: _unused, ...a }) => ({ ...a, cash: round(a.cash, 2) })),
   }
+}
+
+function accountLabel(name: string, number: string) {
+  return [name, number ? `(…${number.slice(-4)})` : ''].filter(Boolean).join(' ') || 'Fidelity account'
+}
+
+function readClosed(rows: string[][], headerIndex: number, filename: string): ClosedFile {
+  const { find } = columns(rows[headerIndex])
+  const col = {
+    number: find('account number'), name: find('account name', 'account'), symbol: find('symbol'),
+    description: find('description', 'security description'), cost: find('cost basis', 'cost'), proceeds: find('proceeds'),
+  }
+  const cell = (row: string[], i: number) => (i >= 0 ? (row[i] ?? '').trim() : '')
+  const accounts = new Map<string, { label: string; symbols: Map<string, ClosedSymbol> }>()
+  for (const row of rows.slice(headerIndex + 1)) {
+    const symbol = cell(row, col.symbol).toUpperCase().replace(/\*+$/, '')
+    const proceeds = parseNumber(cell(row, col.proceeds))
+    if (proceeds === null || !/^[A-Z0-9][A-Z0-9 ./-]{0,11}$/.test(symbol) || MONEY_MARKET.has(symbol)) continue
+    const number = cell(row, col.number)
+    const name = col.name !== col.number ? cell(row, col.name) : ''
+    const key = number || name || 'account'
+    const account = accounts.get(key) ?? { label: accountLabel(name, number), symbols: new Map<string, ClosedSymbol>() }
+    accounts.set(key, account)
+    const cost = parseNumber(cell(row, col.cost)) ?? 0 // "--" when Fidelity doesn't know it
+    const same = account.symbols.get(symbol)
+    if (same) { same.cost = round(same.cost + cost, 2); same.proceeds = round(same.proceeds + proceeds, 2) }
+    else account.symbols.set(symbol, { symbol, description: cell(row, col.description), cost, proceeds })
+  }
+  return { kind: 'closed', asOf: readAsOf(rows, filename), accounts: [...accounts.values()].map(a => ({ label: a.label, symbols: [...a.symbols.values()] })) }
 }
 
 /** Shares added (+) or removed (−) by one activity row. */
@@ -451,7 +488,33 @@ export type DatesPlan = {
   unmatched: number
 }
 
-export type ImportPlan = PositionsPlan | DatesPlan
+/** What a stock sold for since the portal last heard about it. */
+export type PlanSale = {
+  key: string
+  symbol: string
+  name: string
+  asset_type: AssetType
+  cost: number | null
+  proceeds: number
+  /** From the holding FIG owned, when the portal had it. */
+  acquired_on: string | null
+  shares: number | null
+}
+
+export type ClosedPlan = {
+  kind: 'closed'
+  asOf: AsOf
+  accounts: string[]
+  account: number
+  added: PlanSale[]
+  unchanged: number
+  /** Stocks whose totals in the file are lower than the portal's, or that it leaves out. Left alone. */
+  different: string[]
+  /** So many are left out that the file can't go back to FIG's first sale. */
+  partial: boolean
+}
+
+export type ImportPlan = PositionsPlan | DatesPlan | ClosedPlan
 
 /** Choices made in the preview. The server re-reads the file and re-plans, so
  *  only these decisions travel from the browser, never the numbers. */
@@ -460,6 +523,8 @@ export type ImportChoices = {
   added?: Record<string, { sector: string | null; purchased_on: string | null; matchId: string | null }>
   sell?: string[]
   dates?: string[]
+  /** New sales by symbol key. Fidelity's file has no dates, so they are typed in; one without a sold date is left out. */
+  sales?: Record<string, { sold_on: string | null; acquired_on: string | null; shares: number | null }>
 }
 
 const label = (h: { ticker: string | null; name: string }) => h.ticker ?? h.name
@@ -627,6 +692,70 @@ export function planPositions(file: PositionsFile, accountChoice: number | undef
     skipped: acct.skipped,
     fileValue: round(acct.positions.reduce((s, p) => s + (p.value ?? 0), 0) + acct.cash, 2),
     prices: Object.fromEntries(acct.positions.filter(p => !p.bond && p.lastPrice !== null && p.lastPrice > 0).map(p => [p.symbol, p.lastPrice!])),
+  }
+}
+
+type SoldBefore = Pick<CurrentHolding, 'ticker' | 'cusip' | 'name' | 'asset_type' | 'shares' | 'purchased_on'>
+
+/** New sales: the amount by which each stock's totals in the file exceed the
+ *  portal's. `sold` are holdings marked as sold whose sale isn't recorded yet. */
+export function planClosed(file: ClosedFile, accountChoice: number | undefined, trades: ClosedTrade[],
+  current: SoldBefore[], sold: SoldBefore[], info: Record<string, SecurityInfo>): ClosedPlan {
+  const account = accountChoice !== undefined && file.accounts[accountChoice]
+    ? accountChoice
+    : file.accounts.reduce((best, a, i) => (a.symbols.length > file.accounts[best].symbols.length ? i : best), 0)
+  const acct = file.accounts[account]
+  if (!acct || acct.symbols.length === 0) throw new Error('No closed positions found in this file.')
+
+  const stored = new Map<string, { symbol: string; name: string; asset_type: AssetType; cost: number; proceeds: number }>()
+  for (const t of trades) {
+    const s = stored.get(symbolKey(t.symbol))
+    if (s) { s.cost = round(s.cost + (t.cost ?? 0), 2); s.proceeds = round(s.proceeds + t.proceeds, 2) }
+    else stored.set(symbolKey(t.symbol), { symbol: t.symbol, name: t.name, asset_type: t.asset_type, cost: t.cost ?? 0, proceeds: t.proceeds })
+  }
+  const listed = new Set(acct.symbols.map(s => symbolKey(s.symbol)))
+  const gone = new Map([...stored].filter(([key]) => !listed.has(key)))
+  const near = (a: number, b: number) => Math.abs(a - b) < 0.01
+  const bySymbol = (list: SoldBefore[], key: string) => list.find(h => symbolKey(h.ticker) === key || symbolKey(h.cusip) === key)
+
+  const added: PlanSale[] = []
+  const different: string[] = []
+  let unchanged = 0
+  for (const s of acct.symbols) {
+    const key = symbolKey(s.symbol)
+    const have = stored.get(key)
+    // Fidelity gives a stock another symbol once it stops trading: same totals, new symbol.
+    const renamed = have ? undefined : [...gone].find(([, g]) => near(g.cost, s.cost) && near(g.proceeds, s.proceeds))
+    if (renamed) { gone.delete(renamed[0]); unchanged++; continue }
+    const cost = round(s.cost - (have?.cost ?? 0), 2)
+    const proceeds = round(s.proceeds - (have?.proceeds ?? 0), 2)
+    if (near(cost, 0) && near(proceeds, 0)) { unchanged++; continue }
+    if (proceeds <= 0 || cost < 0) { different.push(have?.symbol ?? s.symbol); continue }
+    const past = bySymbol(sold, key)
+    const holding = past ?? bySymbol(current, key)
+    const yahoo = info[normalizeSymbol(s.symbol)]
+    const bond = isCusip(s.symbol) && bondTerms(s.description).coupon !== null
+    added.push({
+      key,
+      symbol: have?.symbol ?? s.symbol,
+      name: have?.name ?? holding?.name ?? (bond ? bondName(s.description) : yahoo?.name || titleCase(s.description) || s.symbol),
+      asset_type: have?.asset_type ?? holding?.asset_type ?? (bond ? 'bond' : yahoo?.type ?? (/\bETF\b/i.test(s.description) ? 'etf' : 'equity')),
+      cost: cost > 0 ? cost : null,
+      proceeds,
+      acquired_on: holding?.purchased_on ?? null,
+      shares: past && Number(past.shares) > 0 ? Number(past.shares) : null,
+    })
+  }
+  different.push(...[...gone.values()].map(g => g.symbol))
+  return {
+    kind: 'closed',
+    asOf: file.asOf,
+    accounts: file.accounts.map(a => a.label),
+    account,
+    added: added.sort((a, b) => a.symbol.localeCompare(b.symbol)),
+    unchanged,
+    different: different.sort(),
+    partial: different.length > Math.max(5, stored.size * 0.1),
   }
 }
 

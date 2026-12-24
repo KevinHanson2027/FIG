@@ -4,14 +4,15 @@ import { ChartLine, Newspaper, PieChart } from 'lucide-react'
 import { requireMember } from '@/lib/auth'
 import { createClient } from '@/lib/supabase/server'
 import { getSectors, getSettings } from '@/lib/data'
-import { loadPortfolio, sinceFirstBuy } from '@/lib/holdings'
+import { loadClosedTrades, loadPortfolio, sinceFirstBuy } from '@/lib/holdings'
+import { withoutSale, type SoldHolding } from '@/lib/closed'
 import { getCalendar } from '@/lib/calendar'
-import { PORTFOLIO_LEVEL } from '@/lib/portfolio'
 import { day, priceTime, stamp, todayET } from '@/lib/format'
-import type { FidelitySync, Holding, Snapshot } from '@/lib/types'
+import type { FidelitySync, Snapshot } from '@/lib/types'
 import { Card, EmptyState, Notice, PageHeader } from '@/components/portal/ui'
 import { LineChart, VIZ } from '@/components/portal/charts'
 import { LiveHoldings } from '@/components/portal/HoldingsTable'
+import { ClosedPositions } from '@/components/portal/ClosedPositions'
 import { HoldingsImportButton } from '@/components/portal/HoldingsImportButton'
 import { LivePortfolioHeatmap } from '@/components/portal/PortfolioHeatmap'
 import { PortfolioCalendar, monthGrid } from '@/components/portal/PortfolioCalendar'
@@ -37,9 +38,7 @@ function syncInfo(sync: FidelitySync | null) {
   }
 }
 
-type SoldHolding = Pick<Holding, 'id' | 'ticker' | 'name' | 'sector' | 'purchased_on' | 'sold_on'>
-
-const TABS = ['overview', 'holdings', 'heatmap', 'calendar'] as const
+const TABS = ['overview', 'holdings', 'closed', 'heatmap', 'calendar'] as const
 type Tab = (typeof TABS)[number]
 const DAY = 86_400_000
 
@@ -57,7 +56,7 @@ export default async function PortfolioPage({ searchParams }: { searchParams: { 
         description={
           <>
             {sync ? `Shares and cost basis from Fidelity, ${sync.label}.` : "FIG's holdings with live prices."}
-            {tab !== 'calendar' && <>{' '}<LivePrices quotedAt={portfolio.quotedAt} asOf={priceTime(portfolio.quotedAt)} /></>}
+            {tab !== 'calendar' && tab !== 'closed' && <>{' '}<LivePrices quotedAt={portfolio.quotedAt} asOf={priceTime(portfolio.quotedAt)} /></>}
             {(sync || canImport) && (
               <span className={`last-upload${sync?.stale ? ' holdings-stale' : ''}`}>
                 {sync ? `Last Fidelity upload: ${sync.uploaded}` : 'No Fidelity file uploaded yet'}
@@ -77,13 +76,7 @@ export default async function PortfolioPage({ searchParams }: { searchParams: { 
   )
 
   if (tab === 'holdings') {
-    const supabase = await createClient()
-    const [spySince, { data: soldRows }] = await Promise.all([
-      sinceFirstBuy(portfolio.positions),
-      supabase.from('holdings').select('id, ticker, name, sector, purchased_on, sold_on').eq('is_active', false)
-        .order('sold_on', { ascending: false, nullsFirst: false }).limit(100),
-    ])
-    const sold = (soldRows ?? []) as SoldHolding[]
+    const spySince = await sinceFirstBuy(portfolio.positions)
     return (
       <LivePortfolio seed={seed}>
         {header}
@@ -104,30 +97,35 @@ export default async function PortfolioPage({ searchParams }: { searchParams: { 
           canImport={canImport}
           spySince={spySince}
         />
-        {sold.length > 0 && (
-          <details className="ui-card sold-holdings">
-            <summary>
-              <span><strong>Sold holdings</strong> <span className="ui-muted">· {sold.length}</span></span>
-              <span className="ui-small ui-muted">Kept for the record</span>
-            </summary>
-            <div className="ui-table-wrap">
-              <table className="ui-table">
-                <thead><tr><th>Holding</th><th>Sector</th><th>Bought</th><th>Sold</th></tr></thead>
-                <tbody>
-                  {sold.map(h => (
-                    <tr key={h.id}>
-                      <td><strong style={{ color: 'var(--ui-ink)' }}>{h.ticker ?? h.name}</strong>{h.ticker && <span className="cell-sub">{h.name}</span>}</td>
-                      <td className="ui-small nowrap">{h.sector ?? PORTFOLIO_LEVEL}</td>
-                      <td className="nowrap">{h.purchased_on ? day(h.purchased_on) : <span className="ui-muted">—</span>}</td>
-                      <td className="nowrap">{h.sold_on ? day(h.sold_on) : <span className="ui-muted">—</span>}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          </details>
-        )}
       </LivePortfolio>
+    )
+  }
+
+  if (tab === 'closed') {
+    const supabase = await createClient()
+    const [trades, { data: soldRows }] = await Promise.all([
+      loadClosedTrades(),
+      supabase.from('holdings').select('id, ticker, cusip, name, asset_type, shares, cost_basis, purchased_on, sold_on').eq('is_active', false)
+        .order('sold_on', { ascending: false, nullsFirst: false }).limit(200),
+    ])
+    return (
+      <>
+        {header}
+        {trades === null && (
+          <div style={{ marginBottom: 24 }}>
+            <Notice tone="warn">
+              Closed positions need the latest database update.
+              {canImport ? <> Run <code className="ui-code">supabase/schema.sql</code> in Supabase (SETUP.md, step 1).</> : ' A co-president has to run it.'}
+            </Notice>
+          </div>
+        )}
+        <ClosedPositions
+          trades={trades ?? []}
+          held={portfolio.positions.flatMap(p => [p.ticker, p.cusip]).filter((s): s is string => Boolean(s))}
+          waiting={withoutSale((soldRows ?? []) as SoldHolding[], trades ?? [])}
+          canManage={canImport && trades !== null}
+        />
+      </>
     )
   }
 

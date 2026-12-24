@@ -4,8 +4,9 @@ import { ArrowDown, ArrowUp, ChevronDown, ChevronRight, Download, ExternalLink, 
 import { createClient } from '@/lib/supabase/client'
 import type { AssetType, Holding } from '@/lib/types'
 import { bondYields, PORTFOLIO_LEVEL, priceUnit, type Position } from '@/lib/portfolio'
-import { day, money, num, pct, shortDate, todayET } from '@/lib/format'
+import { day, heldFor, money, num, pct, shortDate, todayET } from '@/lib/format'
 import { Modal } from './Modal'
+import { StockLogo } from './StockLogo'
 import { must, useConfirm, useMutation } from './feedback'
 import { EmptyState } from './ui'
 import { Tick, usePortfolio } from './LivePortfolio'
@@ -15,36 +16,22 @@ type SortKey = 'ticker' | 'sector' | 'shares' | 'cost_basis' | 'dayChangePct' | 
 /** The last Fidelity positions import, for the "as of" line. */
 export type HoldingsSync = { label: string; stale: boolean } | null
 
-const ASSET_TYPES: { value: AssetType; label: string }[] = [
+export const ASSET_TYPES: { value: AssetType; label: string }[] = [
   { value: 'equity', label: 'Stock' }, { value: 'etf', label: 'ETF' }, { value: 'bond', label: 'Bond' },
   { value: 'fund', label: 'Fund' }, { value: 'other', label: 'Other' },
 ]
 
 const isBond = (h: Pick<Holding, 'asset_type' | 'ticker'>) => priceUnit(h) !== 1
-const signedMoney = (v: number) => `${v >= 0 ? '+' : '−'}${money(Math.abs(v))}`
+const signedMoney = (v: number, cents = false) => `${v >= 0 ? '+' : '−'}${money(Math.abs(v), cents)}`
 
 function Change({ v }: { v: number | null }) {
   if (v === null) return <span className="ui-muted">—</span>
   return <span className={v > 0 ? 'ui-up' : v < 0 ? 'ui-down' : 'ui-muted'}>{pct(v).replace('-', '−')}</span>
 }
 
-function Gain({ value, fraction }: { value: number | null; fraction: number | null }) {
+export function Gain({ value, fraction, cents }: { value: number | null; fraction: number | null; cents?: boolean }) {
   if (value === null) return <span className="ui-muted">—</span>
-  return <span className={value >= 0 ? 'ui-up' : 'ui-down'}>{signedMoney(value)}<span className="cell-sub" style={{ color: 'inherit' }}>{pct(fraction)}</span></span>
-}
-
-/** "4y 8m", "7m", "12d" since a date. */
-function heldFor(from: string, today: string) {
-  const [y1, m1, d1] = from.split('-').map(Number)
-  const [y2, m2, d2] = today.split('-').map(Number)
-  let months = (y2 - y1) * 12 + (m2 - m1) - (d2 < d1 ? 1 : 0)
-  if (months < 1) {
-    const days = Math.round((Date.parse(`${today}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`)) / 86_400_000)
-    return days <= 0 ? 'Bought today' : `${days}d`
-  }
-  const years = Math.floor(months / 12)
-  months %= 12
-  return years ? `${years}y${months ? ` ${months}m` : ''}` : `${months}m`
+  return <span className={value >= 0 ? 'ui-up' : 'ui-down'}>{signedMoney(value, cents)}<span className="cell-sub" style={{ color: 'inherit' }}>{pct(fraction).replace('-', '−')}</span></span>
 }
 
 function subtitle(p: Position) {
@@ -221,6 +208,7 @@ export function HoldingsTable({ positions, hasValues, editableSectors, sectorOpt
                             onClick={e => { e.stopPropagation(); toggle(p.id) }}>
                             {expanded ? <ChevronDown size={15} /> : <ChevronRight size={15} />}
                           </button>
+                          <StockLogo symbol={p.ticker} name={p.name} type={p.asset_type} />
                           <div style={{ minWidth: 0 }}>
                             <strong>{label}</strong>
                             <span className="cell-sub holding-sub">{subtitle(p)}</span>
@@ -243,7 +231,7 @@ export function HoldingsTable({ positions, hasValues, editableSectors, sectorOpt
                       </td>
                       <td className="num"><Gain value={p.gain} fraction={p.gainPct} /></td>
                       <td className="nowrap hide-sm">
-                        {p.purchased_on ? <>{day(p.purchased_on)}<span className="cell-sub">{heldFor(p.purchased_on, today)}</span></> : <span className="ui-muted">—</span>}
+                        {p.purchased_on ? <>{day(p.purchased_on)}<span className="cell-sub">{heldFor(p.purchased_on, today, 'Bought today')}</span></> : <span className="ui-muted">—</span>}
                       </td>
                       <td style={{ width: 44 }} className="hide-sm">
                         {canEdit(p.sector) && (
@@ -269,7 +257,7 @@ export function HoldingsTable({ positions, hasValues, editableSectors, sectorOpt
               <tfoot>
                 {showCash && (
                   <tr>
-                    <td><div className="holding-name"><span className="holding-toggle" aria-hidden /><div><strong>Cash</strong><span className="cell-sub">Money market</span></div></div></td>
+                    <td><div className="holding-name"><span className="holding-toggle" aria-hidden /><StockLogo symbol={null} name="Cash" type="cash" /><div><strong>Cash</strong><span className="cell-sub">Money market</span></div></div></td>
                     {showSector && <td className="hide-sm" />}
                     <td className="hide-sm" /><td className="hide-sm" /><td className="hide-sm" />
                     <td className="num">{money(cash)}<span className="cell-sub">{grand ? `${((cash / grand) * 100).toFixed(1)}%` : ''}</span></td>
@@ -450,7 +438,7 @@ function HoldingForm({ holding, sectorOptions, allowPortfolioLevel, canDelete, d
   }
 
   async function markSold() {
-    if (!holding || !(await confirm({ title: `Mark ${holding.ticker ?? holding.name} as sold?`, body: 'It moves to Sold holdings and stays in the history.', confirmLabel: 'Mark as sold' }))) return
+    if (!holding || !(await confirm({ title: `Mark ${holding.ticker ?? holding.name} as sold?`, body: 'It moves to the Closed positions tab, where the sale can be added.', confirmLabel: 'Mark as sold' }))) return
     const ok = await run(async () => must(await createClient().from('holdings').update({ is_active: false, sold_on: todayET() }).eq('id', holding.id)), { success: 'Marked as sold' })
     if (ok) onClose()
   }

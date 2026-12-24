@@ -5,7 +5,7 @@ import { getHistory, getQuotes, type HistoryRange } from '@/lib/market'
 import { getSettings } from '@/lib/data'
 import { todayET } from '@/lib/format'
 import { buildPortfolio, type PortfolioSeed, type Position } from '@/lib/portfolio'
-import type { Holding } from '@/lib/types'
+import type { ClosedTrade, Holding } from '@/lib/types'
 
 /** Active holdings priced with live quotes, plus cash from settings. Cached per request.
  *  `seed` goes to <LivePortfolio>, which keeps the numbers live in the browser. */
@@ -29,6 +29,26 @@ export const loadPortfolio = cache(async () => {
     seed,
   }
 })
+
+/** Every recorded sale, newest first. Null until schema v8 has run (there's no table to read yet). */
+export async function loadClosedTrades(): Promise<ClosedTrade[] | null> {
+  const supabase = await createClient()
+  const out: ClosedTrade[] = []
+  const page = 1000 // the most rows Supabase returns at once
+  for (;;) {
+    const { data, error } = await supabase.from('closed_trades')
+      .select('id, symbol, name, asset_type, acquired_on, sold_on, shares, cost, proceeds, updated_at')
+      .order('sold_on', { ascending: false }).order('id').range(out.length, out.length + page - 1)
+    if (error) {
+      if (/closed_trades/.test(error.message) && /does not exist|schema cache/i.test(error.message)) return null
+      throw new Error(error.message)
+    }
+    for (const t of data as ClosedTrade[]) {
+      out.push({ ...t, shares: t.shares === null ? null : Number(t.shares), cost: t.cost === null ? null : Number(t.cost), proceeds: Number(t.proceeds) })
+    }
+    if (data.length < page) return out
+  }
+}
 
 /** How the S&P 500 (price only, like the holdings' gains) has moved since each
  *  stock or fund was first bought. Keyed by holding id. Bonds are left out:

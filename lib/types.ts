@@ -173,6 +173,22 @@ export type Holding = {
   updated_at: string
 }
 
+/** Something FIG bought and has sold: one row per purchase date and sale date. */
+export type ClosedTrade = {
+  id: string
+  /** As Fidelity lists it: a ticker, or a CUSIP for bonds and stocks that no longer trade. */
+  symbol: string
+  name: string
+  asset_type: AssetType
+  acquired_on: string | null
+  sold_on: string
+  /** Shares, or face amount for bonds. Null when Fidelity doesn't show it. */
+  shares: number | null
+  cost: number | null
+  proceeds: number
+  updated_at: string
+}
+
 export type Snapshot = {
   snapshot_date: string
   total_value: number

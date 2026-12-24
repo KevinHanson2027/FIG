@@ -294,6 +294,25 @@ async function getYahooSession(fresh = false) {
   }
 }
 
+/** A company's website ("https://www.nike.com"), from Yahoo's profile. Null for funds and unknown tickers. */
+export async function getCompanyWebsite(symbol: string): Promise<string | null> {
+  for (const fresh of [false, true]) {
+    const session = await getYahooSession(fresh)
+    if (!session) return null
+    const url = `https://query2.finance.yahoo.com/v10/finance/quoteSummary/${encodeURIComponent(symbol)}?modules=assetProfile&crumb=${encodeURIComponent(session.crumb)}`
+    try {
+      const res = await fetch(url, { headers: { ...HEADERS, cookie: session.cookie }, cache: 'no-store' })
+      if (res.status === 401 || res.status === 403) continue // session expired: try once more with a new one
+      if (!res.ok) return null
+      const site = (await res.json())?.quoteSummary?.result?.[0]?.assetProfile?.website
+      return typeof site === 'string' && /^https?:\/\//i.test(site) ? new URL(site).origin : null
+    } catch {
+      return null
+    }
+  }
+  return null
+}
+
 export type EarningsDate = { symbol: string; date: string; estimate: boolean; time: 'before open' | 'after close' | null }
 
 /** Last and next earnings dates for up to 100 tickers (Eastern dates). */

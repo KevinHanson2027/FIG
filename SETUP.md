@@ -120,6 +120,20 @@ still edit their own sector's holdings with the pencil.
 - Use a spreadsheet with **Symbol** and **Date** columns, saved as CSV, in the same box. Or use the
   pencil on a holding. Pitch decks usually have the date.
 
+**Closed positions.** This tab lists everything FIG has sold: when it was bought and sold, the cost
+basis, what it sold for and the gain. On Fidelity.com the same list is under **Accounts → Positions**
+in the **Closed positions** view; open a stock there to see each purchase and sale.
+- **After a sale:** click **Add sale** on the tab and copy the dates and amounts (co-presidents and
+  the PPG manager). A holding marked as sold waits at the top of the tab until this is done.
+- **To check that none is missing:** in Fidelity's Closed positions view, set the timeframe to
+  **Custom**, 01/01/2013 to today, click **Apply** and download. Choose that file in **Update from
+  Fidelity**. It finds sales the portal doesn't have yet, and you type in their dates, because
+  Fidelity's file has none. A shorter timeframe is refused: new sales couldn't be told apart.
+- Fidelity leaves out dividends and Treasury bills held to maturity, so the tab does too.
+
+This repository is public, so never commit Fidelity files or lists of trades. The sales up to
+December 2026 were loaded in Supabase with a separate SQL file that a co-president keeps.
+
 ---
 
 ## How people get in
@@ -169,10 +183,10 @@ A member can have several. Everyone is an **Analyst**.
 
 | Role | Gets |
 |---|---|
-| Analyst (everyone) | Home (portfolio and market snapshot, today's biggest movers, portfolio news, each filterable by sector), Portfolio (overview, holdings, markets), Sector Workspace (what needs you, assignments, attendance, resources, interviews), My Profile, referrals |
+| Analyst (everyone) | Home (portfolio and market snapshot, today's biggest movers, portfolio news, each filterable by sector), Portfolio (overview, holdings, closed positions, markets), Sector Workspace (what needs you, assignments, attendance, resources, interviews), My Profile, referrals |
 | Portfolio Manager | Sector Team: roster (attendance, abroad, leadership interest), assign tasks, take attendance, manage the sector's holdings, post to their sector |
 | PPG Member | Portfolio Performance Group: analytics (risk, technicals, correlation, sector vs ETF), PPG files and assignments |
-| PPG Manager | Everything PPG members get, plus assigning PPG work, PPG meetings, Update from Fidelity (holdings and cash), and editing the Holdings page and its reports |
+| PPG Manager | Everything PPG members get, plus assigning PPG work, PPG meetings, Update from Fidelity (holdings, cash and sales), and editing the Holdings page and its reports |
 | Marketing | Website Content: edit text, links and images on every page; keep the Placements list; publish reports |
 | Recruiting | Pipeline (referrals and candidates), interviews, the application form link |
 | Donor Relations *(beta)* | Gifts received, donations made, the 5% giving target, receipts to send |
@@ -185,12 +199,12 @@ A member can have several. Everyone is an **Analyst**.
   working; members who already have a password aren't affected.
 - **Holdings:** after each trade, or at least monthly, download Fidelity's positions file and run
   **Portfolio → Update from Fidelity**. Add the purchase date for anything new in the
-  preview. The top of the Portfolio page shows when
+  preview. If FIG sold something, also add the sale on **Closed positions** (step 8). The top of the Portfolio page shows when
   the last positions file was uploaded and by whom, and turns amber once the numbers are over a
   month old.
 - **Portfolio tabs:** Overview (fund value, 1D / 1M / YTD, vs. the S&P 500, best and worst
-  holdings, markets and the economy), Holdings, Heatmap, Calendar and Markets. All of it updates on
-  its own:
+  holdings, markets and the economy), Holdings, Closed positions, Heatmap, Calendar and Markets.
+  Closed positions changes when a sale is added. The rest updates on its own:
   - 1D is live. 1M and YTD come from the daily values the daily job records (step 6), so 1M
     appears a month after `CRON_SECRET` is set. For this year only, enter the fund's value on
     Dec 31 in **Performance Group → Settings** so YTD shows now; from next year it's automatic.
@@ -260,6 +274,10 @@ Gmail should be owned by a shared FIG account or passed to the incoming co-presi
 - **Member page shows “profiles are being updated”** — run `supabase/schema.sql` (step 1).
 - **Update from Fidelity says the database needs the latest update** — run `supabase/schema.sql`
   (step 1), then try again.
+- **Closed positions says it needs the latest database update** — run `supabase/schema.sql`
+  (step 1).
+- **A stock shows a letter instead of its logo** — no logo was found for it. Save one as
+  `public/logos/TICKER.webp` (96 × 96 px) and add the ticker to the list in `lib/logos.ts`.
 - **Website → Placements, My Profile's internship box or Website feedback says the database needs
   its latest update** — run `supabase/schema.sql` (step 1). Until then the Placements page shows
   the Class of 2026 list.
@@ -285,6 +303,10 @@ Gmail should be owned by a shared FIG account or passed to the incoming co-presi
   `lib/roles.ts` what each role unlocks · `lib/cms.ts` editable website fields ·
   `components/public/MemberProfile.tsx` the member card and bio page, shared by the public
   Members pages and the profile editor's live preview (change it once, both update).
+- **Company logos** are saved in `public/logos`, one per stock FIG has owned, and `lib/logos.ts`
+  decides which one a holding gets. A new stock gets its logo from `/api/logo/TICKER` (the icon of
+  the company's own website), so nothing has to be added after a buy. Funds, government bonds and
+  cash show a plain icon.
 - **Add a role:** add it to the role check constraints and helper functions in `schema.sql`, to
   `Role` in `lib/types.ts`, and to `ROLES`/`getAccess` in `lib/roles.ts`.
 - **Add an editable website field:** add it to `lib/cms.ts` and read it on the page with

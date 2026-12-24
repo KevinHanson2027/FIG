@@ -5,13 +5,15 @@ import { assertMember } from '@/lib/auth'
 import { createClient } from '@/lib/supabase/server'
 import { getSectors, getSettings } from '@/lib/data'
 import { getSecurityInfo } from '@/lib/market'
+import { loadClosedTrades } from '@/lib/holdings'
+import { withoutSale, type SoldHolding } from '@/lib/closed'
 import { money, todayET } from '@/lib/format'
 import {
-  planDates, planPositions, readFidelityFile,
-  type CurrentHolding, type DatesFile, type ImportChoices, type ImportPlan, type PositionFields, type PositionsFile,
+  normalizeSymbol, planClosed, planDates, planPositions, readFidelityFile,
+  type ClosedFile, type CurrentHolding, type DatesFile, type ImportChoices, type ImportPlan, type PositionFields, type PositionsFile,
 } from '@/lib/fidelity'
 
-// "Update from Fidelity" on Portfolio → Holdings. The browser sends the CSV
+// "Update from Fidelity" at the top of Portfolio. The browser sends the CSV
 // text; the server reads it, compares it with the portal's holdings and
 // returns a preview. Applying re-reads the same text, so only the choices made
 // in the preview come from the browser. Writes go through the member's own
@@ -35,6 +37,7 @@ type Row = PositionFields & {
 
 function friendly(message: string) {
   if (/cusip|coupon|maturity_on/.test(message) && /column|schema cache/i.test(message)) return SCHEMA
+  if (/closed_trades_once/.test(message)) return 'One of these sales is already in Closed positions with the same dates. Edit that one instead.'
   if (/holdings_active_(ticker|cusip)|duplicate key/i.test(message)) return 'Two current holdings would end up with the same ticker or CUSIP. Mark the old one as sold, then try again.'
   if (/row-level security|permission denied/i.test(message)) return 'Your roles don’t allow changing every holding. Ask a co-president to run the import.'
   return message
@@ -47,7 +50,7 @@ async function prepare(input: Input) {
   if (!text.trim()) throw new Error('That file is empty.')
   if (text.length > MAX_CHARS) throw new Error('That file is too large to be a Fidelity export.')
   const file = readFidelityFile(text, String(input.filename ?? '').slice(0, 200))
-  if (!file) throw new Error('This doesn’t look like a Fidelity file. Use the CSV from Positions → Download, or from Activity & Orders → History → Download.')
+  if (!file) throw new Error('This doesn’t look like a Fidelity file. Use the CSV from Positions (or its Closed positions view), or from Activity & Orders → History.')
 
   const supabase = await createClient()
   const { data, error } = await supabase.from('holdings').select('*').eq('is_active', true)
@@ -68,10 +71,28 @@ async function positionsPlan(file: PositionsFile, account: number | undefined, c
   return { plan: planPositions(file, account, current, info, sectors, cash), sectors, settings }
 }
 
+async function closedPlan(file: ClosedFile, account: number | undefined, current: CurrentHolding[], supabase: Awaited<ReturnType<typeof createClient>>) {
+  const [trades, { data, error }] = await Promise.all([
+    loadClosedTrades(),
+    supabase.from('holdings').select('id, ticker, cusip, name, asset_type, shares, cost_basis, purchased_on, sold_on').eq('is_active', false)
+      .order('sold_on', { ascending: false, nullsFirst: false }).limit(200),
+  ])
+  if (trades === null) throw new Error(SCHEMA)
+  if (error) throw new Error(error.message)
+  const sold = withoutSale((data ?? []) as SoldHolding[], trades)
+  const known = new Set([...trades.map(t => t.symbol), ...current.map(h => h.ticker), ...sold.map(h => h.ticker)])
+  const first = planClosed(file, account, trades, current, sold, {})
+  // Look up names only for stocks the portal has never held.
+  const fresh = first.partial ? [] : first.added.filter(a => !known.has(a.symbol)).map(a => normalizeSymbol(a.symbol))
+  const info = fresh.length ? await getSecurityInfo(fresh) : {}
+  return { plan: planClosed(file, account, trades, current, sold, info), trades }
+}
+
 export async function previewHoldingsImport(input: Input): Promise<PreviewResult> {
   try {
-    const { file, current } = await prepare(input)
+    const { supabase, file, current } = await prepare(input)
     if (file.kind === 'dates') return { ok: true, plan: planDates(file, current) }
+    if (file.kind === 'closed') return { ok: true, plan: (await closedPlan(file, input.account, current, supabase)).plan }
     const { plan } = await positionsPlan(file, input.account, current)
     return { ok: true, plan }
   } catch (e) {
@@ -111,6 +132,44 @@ export async function applyHoldingsImport(input: Input & { choices?: ImportChoic
       if (error) return { ok: false, error: friendly(error.message) }
       revalidatePath('/portal', 'layout')
       return { ok: true, message: `Added purchase dates to ${rows.length} holding${rows.length === 1 ? '' : 's'}.` }
+    }
+
+    if (file.kind === 'closed') {
+      const { plan, trades } = await closedPlan(file, choices.account ?? input.account, current, supabase)
+      if (plan.partial) return { ok: false, error: 'This file doesn’t go back to FIG’s first sale, so new sales can’t be told apart. Download it again from January 1, 2013.' }
+      const add: Record<string, unknown>[] = []
+      const extend: { id: string; row: Record<string, unknown> }[] = []
+      for (const sale of plan.added) {
+        const choice = choices.sales?.[sale.key]
+        const sold_on = validDay(choice?.sold_on, today)
+        if (!sold_on) continue
+        const acquired_on = validDay(choice?.acquired_on, today)
+        if (acquired_on && acquired_on > sold_on) return { ok: false, error: `${sale.symbol}: the sold date is before the bought date.` }
+        const shares = Number(choice?.shares) > 0 ? Number(choice!.shares) : null
+        // Part of a sale that's already listed: add this to it instead of listing the same dates twice.
+        const same = trades.find(t => t.symbol === sale.symbol && t.acquired_on === acquired_on && t.sold_on === sold_on)
+        if (same) {
+          extend.push({ id: same.id, row: {
+            cost: same.cost === null && sale.cost === null ? null : Math.round(((same.cost ?? 0) + (sale.cost ?? 0)) * 100) / 100,
+            proceeds: Math.round((same.proceeds + sale.proceeds) * 100) / 100,
+            shares: same.shares !== null && shares !== null ? same.shares + shares : null,
+          } })
+        } else {
+          add.push({ symbol: sale.symbol, name: sale.name.slice(0, 200), asset_type: sale.asset_type, acquired_on, sold_on, shares, cost: sale.cost, proceeds: sale.proceeds })
+        }
+      }
+      const count = add.length + extend.length
+      if (count === 0) return { ok: true, message: 'Nothing to change.' }
+      if (add.length) {
+        const { error } = await supabase.from('closed_trades').insert(add)
+        if (error) return { ok: false, error: friendly(error.message) }
+      }
+      for (const { id, row } of extend) {
+        const { error } = await supabase.from('closed_trades').update(row).eq('id', id)
+        if (error) return { ok: false, error: friendly(error.message) }
+      }
+      revalidatePath('/portal', 'layout')
+      return { ok: true, message: `Added ${count} sale${count === 1 ? '' : 's'} to Closed positions.` }
     }
 
     const { plan, sectors, settings } = await positionsPlan(file, choices.account ?? input.account, current)

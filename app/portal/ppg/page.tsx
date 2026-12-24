@@ -158,6 +158,8 @@ async function Analytics() {
     ...technicals(histories[p.ticker!.toUpperCase()], spy, ytd),
     weight: weights[p.ticker!.toUpperCase()] ? weights[p.ticker!.toUpperCase()] / totalW : null,
     sector: p.sector ?? 'Portfolio-level',
+    name: p.name,
+    asset_type: p.asset_type,
   }))
   const bt = backtest(histories, weights, spy, settings.portfolio.risk_free_rate)
 

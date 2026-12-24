@@ -1,5 +1,5 @@
 -- =====================================================================
--- FIG App — Supabase Database Schema v7 (Member Portal)
+-- FIG App — Supabase Database Schema v8 (Member Portal)
 -- ---------------------------------------------------------------------
 -- HOW TO RUN: Supabase Dashboard → SQL Editor → New query → paste this
 -- whole file → Run.
@@ -11,8 +11,8 @@
 -- What this sets up
 --   1. Sectors, members, roles and approval queues
 --   2. Tasks, meetings & attendance
---   3. Holdings, portfolio snapshots, reports, page content, placements,
---      website feedback
+--   3. Holdings, closed positions, portfolio snapshots, reports, page
+--      content, placements, website feedback
 --   4. Resources, announcements, recruiting, donor relations
 --   5. Row Level Security: the browser can only do what the signed-in
 --      member's roles allow (anonymous visitors can only read the
@@ -471,7 +471,7 @@ create index if not exists attendance_member_idx on public.attendance (member_id
 
 
 -- ---------------------------------------------------------------------
--- 10. Portfolio: holdings and daily snapshots
+-- 10. Portfolio: holdings, closed positions and daily snapshots
 -- ---------------------------------------------------------------------
 create table if not exists public.holdings (
   id           uuid primary key default gen_random_uuid(),
@@ -506,6 +506,31 @@ create unique index if not exists holdings_active_ticker
   on public.holdings (upper(ticker)) where is_active and ticker is not null;
 create unique index if not exists holdings_active_cusip
   on public.holdings (upper(cusip)) where is_active and cusip is not null;
+
+-- v8: Portfolio → Closed positions. One row per purchase date and sale date,
+-- so a stock sold in parts has several. Never put real trades in this file:
+-- the code is public.
+create table if not exists public.closed_trades (
+  id          uuid primary key default gen_random_uuid(),
+  symbol      text not null,               -- as Fidelity lists it: a ticker, or a CUSIP
+  name        text not null,
+  asset_type  text not null default 'equity',
+  acquired_on date,
+  sold_on     date not null,
+  shares      numeric(18, 6),              -- face amount for bonds; null when Fidelity doesn't show it
+  cost        numeric(18, 2),              -- null when Fidelity has no cost
+  proceeds    numeric(18, 2) not null,
+  updated_by  uuid references public.members_directory(id) on delete set null,
+  created_at  timestamptz not null default now(),
+  updated_at  timestamptz not null default now(),
+  constraint closed_trades_symbol_check   check (symbol = upper(trim(symbol)) and length(symbol) between 1 and 12),
+  constraint closed_trades_name_check     check (length(trim(name)) between 1 and 200),
+  constraint closed_trades_type_check     check (asset_type in ('equity', 'etf', 'bond', 'fund', 'other')),
+  constraint closed_trades_dates_check    check (acquired_on is null or acquired_on <= sold_on),
+  constraint closed_trades_amounts_check  check (proceeds >= 0 and (cost is null or cost >= 0) and (shares is null or shares > 0)),
+  constraint closed_trades_once           unique (symbol, acquired_on, sold_on)
+);
+create index if not exists closed_trades_sold_idx on public.closed_trades (sold_on desc);
 
 -- Written once a day by /api/cron/daily.
 create table if not exists public.portfolio_snapshots (
@@ -751,7 +776,7 @@ end $$;
 do $$
 declare t text;
 begin
-  foreach t in array array['member_internal', 'holdings', 'reports', 'candidates',
+  foreach t in array array['member_internal', 'holdings', 'closed_trades', 'reports', 'candidates',
                            'interviews', 'donations', 'settings', 'page_content', 'placements']
   loop
     execute format('drop trigger if exists touch_updated_at on public.%I', t);
@@ -780,6 +805,7 @@ begin
       ('meetings',      'created_by',  'if_null', 'insert'),
       ('attendance',    'recorded_by', 'always',  'insert or update'),
       ('holdings',      'updated_by',  'always',  'insert or update'),
+      ('closed_trades', 'updated_by',  'always',  'insert or update'),
       ('reports',       'created_by',  'if_null', 'insert'),
       ('placements',    'created_by',  'if_null', 'insert'),
       ('member_roles',  'granted_by',  'if_null', 'insert'),
@@ -1078,6 +1104,7 @@ alter table public.tasks enable row level security;
 alter table public.meetings enable row level security;
 alter table public.attendance enable row level security;
 alter table public.holdings enable row level security;
+alter table public.closed_trades enable row level security;
 alter table public.portfolio_snapshots enable row level security;
 alter table public.page_content enable row level security;
 alter table public.reports enable row level security;
@@ -1228,7 +1255,7 @@ create policy attendance_write on public.attendance for all to authenticated
          or (public.has_role('ppg_manager')
              and meeting_id in (select g.id from public.meetings g where g.kind = 'ppg')));
 
--- holdings & snapshots -----------------------------------------------
+-- holdings, closed positions & snapshots -----------------------------
 drop policy if exists holdings_read on public.holdings;
 create policy holdings_read on public.holdings for select to authenticated
   using (public.is_member());
@@ -1238,6 +1265,14 @@ create policy holdings_write on public.holdings for all to authenticated
          or (sector is not null and public.is_pm_of(sector)))
   with check (public.is_admin() or public.has_role('ppg_manager')
          or (sector is not null and public.is_pm_of(sector)));
+
+drop policy if exists closed_trades_read on public.closed_trades;
+create policy closed_trades_read on public.closed_trades for select to authenticated
+  using (public.is_member());
+drop policy if exists closed_trades_write on public.closed_trades;
+create policy closed_trades_write on public.closed_trades for all to authenticated
+  using (public.is_admin() or public.has_role('ppg_manager'))
+  with check (public.is_admin() or public.has_role('ppg_manager'));
 
 drop policy if exists snapshots_read on public.portfolio_snapshots;
 create policy snapshots_read on public.portfolio_snapshots for select to authenticated

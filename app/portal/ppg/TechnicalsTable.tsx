@@ -3,8 +3,10 @@ import { useMemo, useState } from 'react'
 import { ArrowDown, ArrowUp, Download } from 'lucide-react'
 import type { Technicals } from '@/lib/analytics'
 import { money, pct, todayET } from '@/lib/format'
+import type { AssetType } from '@/lib/types'
+import { StockLogo } from '@/components/portal/StockLogo'
 
-type Row = Technicals & { weight: number | null; sector: string }
+type Row = Technicals & { weight: number | null; sector: string; name: string; asset_type: AssetType }
 type Key = keyof Row
 
 const COLS: { key: Key; label: string; title?: string }[] = [
@@ -68,7 +70,12 @@ export default function TechnicalsTable({ rows }: { rows: Row[] }) {
           <tbody>
             {sorted.map(r => (
               <tr key={r.ticker}>
-                <td><strong style={{ color: 'var(--ui-ink)' }}>{r.ticker}</strong><div className="ui-small ui-muted" style={{ whiteSpace: 'nowrap' }}>{r.sector}</div></td>
+                <td>
+                  <div className="stock-cell">
+                    <StockLogo symbol={r.ticker} name={r.name} type={r.asset_type} />
+                    <div><strong style={{ color: 'var(--ui-ink)' }}>{r.ticker}</strong><div className="ui-small ui-muted" style={{ whiteSpace: 'nowrap' }}>{r.sector}</div></div>
+                  </div>
+                </td>
                 <td className="num">{r.weight !== null ? `${(r.weight * 100).toFixed(1)}%` : '—'}</td>
                 <td className="num">{money(r.price, true)}</td>
                 <td className="num"><Ret v={r.ret1M} /></td>

@@ -9,9 +9,11 @@ import { money } from '@/lib/format'
 import { fundKpis, type KpiBases } from '@/lib/kpis'
 import type { Indicator } from '@/lib/economy'
 import type { MarketLine, MarketSnapshot } from '@/lib/snapshot'
+import type { Position } from '@/lib/portfolio'
 import type { Quote } from '@/lib/types'
 import { EmptyState } from './ui'
 import { BarList } from './charts'
+import { StockLogo } from './StockLogo'
 import { Tick, usePortfolio } from './LivePortfolio'
 import { useLiveQuotes } from './live-quotes'
 
@@ -51,6 +53,16 @@ function indicatorValue(i: Indicator) {
 /** A market line with its latest quote. */
 export function withQuote(l: MarketLine, q: Quote | undefined): MarketLine {
   return q && q.price !== null ? { ...l, price: q.price, change: q.change, changePct: q.changePct } : l
+}
+
+function Extreme({ label, p }: { label: string; p: Position }) {
+  return (
+    <span className="snapshot-extreme">
+      <span className="snapshot-label">{label}</span>
+      <StockLogo symbol={p.ticker} name={p.name} type={p.asset_type} size={24} />
+      <strong>{p.ticker ?? p.name}</strong> <Signed v={p.gainPct} />
+    </span>
+  )
 }
 
 export function SnapshotCard({ market, bases, canEdit, year }: {
@@ -104,8 +116,8 @@ export function SnapshotCard({ market, bases, canEdit, year }: {
       )}
       {(k.best || k.worst) && (
         <div className="snapshot-movers">
-          {k.best && <span><span className="snapshot-label">Best holding</span> <strong>{k.best.ticker ?? k.best.name}</strong> <Signed v={k.best.gainPct} /></span>}
-          {k.worst && <span><span className="snapshot-label">Worst holding</span> <strong>{k.worst.ticker ?? k.worst.name}</strong> <Signed v={k.worst.gainPct} /></span>}
+          {k.best && <Extreme label="Best holding" p={k.best} />}
+          {k.worst && <Extreme label="Worst holding" p={k.worst} />}
           <span className="ui-muted ui-small">since bought</span>
         </div>
       )}
