@@ -1,54 +1,38 @@
 import Link from 'next/link'
-import { ArrowRight } from 'lucide-react'
 import { getPlacements, getPublicHoldings } from '@/lib/data'
 import { getPageText } from '@/lib/getPageContent'
-import { Carousel, type Slide } from '@/components/public/Carousel'
+import { Carousel } from '@/components/public/Carousel'
 import { HoldingTiles } from '@/components/public/Holdings'
 import { PlacementTile } from '@/components/public/PlacementTile'
 
 export const metadata = { title: 'Home' }
 
-/** The panel at the top: slides of each kind, and how many people and stocks are on one. */
-const SLIDES = 3
-const PEOPLE = 3
-const STOCKS = 9
+/** Slides in each carousel, and how many people or stocks are on one. */
+const SLIDES = 4
+const PEOPLE = 2
+const STOCKS = 6
 
-/** In a new random order, so every visit shows a different few and everyone gets a turn. */
-function shuffled<T>(list: T[]): T[] {
-  return list.map(item => ({ item, order: Math.random() })).sort((a, b) => a.order - b.order).map(x => x.item)
+/** Slides with a random few, so every visit shows others and everyone gets a turn. */
+function randomSlides<T>(list: T[], perSlide: number): T[][] {
+  const mixed = list.map(item => ({ item, order: Math.random() })).sort((a, b) => a.order - b.order).map(x => x.item)
+  return Array.from({ length: SLIDES }, (_, i) => mixed.slice(i * perSlide, (i + 1) * perSlide)).filter(slide => slide.length > 0)
 }
 
 export default async function HomePage() {
   const [c, placements, holdings] = await Promise.all([getPageText('home'), getPlacements(), getPublicHoldings()])
-
-  const people = shuffled(placements.filter(p => p.headshot_url))
-  const stocks = shuffled(holdings.filter(h => h.ticker && h.asset_type === 'equity'))
-  const slide = (title: string, href: string, what: string, children: React.ReactNode): Slide => ({
-    title,
-    body: (
-      <>
-        <div className="carousel-head"><h2>{title}</h2><Link href={href} aria-label={`See all ${what}`}>See all <ArrowRight size={16} aria-hidden /></Link></div>
-        {children}
-      </>
-    ),
-  })
-  const slides: Slide[] = []
-  for (let i = 0; i < SLIDES; i++) {
-    const three = people.slice(i * PEOPLE, (i + 1) * PEOPLE)
-    const nine = stocks.slice(i * STOCKS, (i + 1) * STOCKS)
-    if (three.length) slides.push(slide(c('hero_placements'), '/placements', 'placements', <ul className="person-grid">{three.map(p => <PlacementTile key={p.id} p={p} photos priority={i === 0} />)}</ul>))
-    if (nine.length) slides.push(slide(c('hero_holdings'), '/holdings', 'holdings', <HoldingTiles stocks={nine} />))
-  }
+  const people = randomSlides(placements.filter(p => p.headshot_url), PEOPLE)
+  const stocks = randomSlides(holdings.filter(h => h.ticker && h.asset_type === 'equity'), STOCKS)
 
   return (
     <>
-      <section className="home-hero">
-        <div className="home-hero-inner">
-          <div className="home-hero-title">
-            <h1>{c('hero_title')}</h1>
-            <Link href={c('hero_btn_url')} className="btn">{c('hero_btn_text')}</Link>
-          </div>
-          {slides.length > 0 && <Carousel label="Our placements and holdings" slides={slides} />}
+      <section className="hero hero-reporting-style">
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img src={c('hero_image', '/Website Assets/Home/Dolan.jpeg')} alt="Fairfield University Campus" />
+        <div className="hero-content">
+          <h1>{c('hero_title', 'Fairfield Investment Group')}</h1>
+          <Link href={c('hero_btn_url', '/about')} className="btn">
+            {c('hero_btn_text', 'Learn More')}
+          </Link>
         </div>
       </section>
 
@@ -96,10 +80,11 @@ export default async function HomePage() {
             <p>{c('placements_text')}</p>
             <Link href="/placements" className="btn">{c('placements_btn')}</Link>
           </div>
-          <div className="info-image">
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src={c('placements_image')} alt="Firms where FIG members and alumni work" />
-          </div>
+          {people.length > 0 && (
+            <Carousel label="Some of our placements" slides={people.map((slide, i) => (
+              <ul key={i} className="person-grid">{slide.map(p => <PlacementTile key={p.id} p={p} photos />)}</ul>
+            ))} />
+          )}
         </div>
       </section>
 
@@ -110,10 +95,7 @@ export default async function HomePage() {
             <p>{c('holdings_text', 'See exactly how the Fairfield Investment Group manages its real-capital portfolio.')}</p>
             <Link href="/holdings" className="btn">{c('holdings_btn', 'View Holdings')}</Link>
           </div>
-          <div className="info-image">
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src={c('holdings_image', '/Website Assets/Home/Fairfield University Campus Home Background.png')} alt="Holdings" />
-          </div>
+          {stocks.length > 0 && <Carousel label="Some of our holdings" slides={stocks.map((slide, i) => <HoldingTiles key={i} stocks={slide} />)} />}
         </div>
       </section>
 

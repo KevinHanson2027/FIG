@@ -5,14 +5,12 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { ChevronLeft, ChevronRight, Pause, Play } from 'lucide-react'
 
-export type Slide = { title: string; body: ReactNode }
-
 /** How long each slide stays. */
 const STAY = 6_000
 /** How far a finger has to move sideways to change the slide. */
 const SWIPE = 40
 
-export function Carousel({ label, slides }: { label: string; slides: Slide[] }) {
+export function Carousel({ label, slides }: { label: string; slides: ReactNode[] }) {
   const [at, setAt] = useState(0)
   const [playing, setPlaying] = useState(true)
   const [pointed, setPointed] = useState(false)
@@ -50,17 +48,17 @@ export function Carousel({ label, slides }: { label: string; slides: Slide[] }) 
           if (Math.abs(x) > SWIPE && Math.abs(x) > Math.abs(y)) step(x < 0 ? 1 : -1)
         }}
       >
-        {slides.map((s, i) => (
+        {slides.map((slide, i) => (
           <div key={i} className={`carousel-slide${i === at ? ' on' : ''}`} role="group" aria-roledescription="slide" aria-label={`${i + 1} of ${count}`}>
-            {s.body}
+            {slide}
           </div>
         ))}
       </div>
       {count > 1 && (
         <div className="carousel-controls">
           <button type="button" aria-label="Previous slide" onClick={() => step(-1)}><ChevronLeft size={22} /></button>
-          {slides.map((s, i) => (
-            <button key={i} type="button" className="carousel-dot" aria-label={`Slide ${i + 1}: ${s.title}`} aria-current={i === at ? 'true' : undefined} onClick={() => setAt(i)} />
+          {slides.map((_, i) => (
+            <button key={i} type="button" className="carousel-dot" aria-label={`Slide ${i + 1}`} aria-current={i === at ? 'true' : undefined} onClick={() => setAt(i)} />
           ))}
           <button type="button" aria-label="Next slide" onClick={() => step(1)}><ChevronRight size={22} /></button>
           <button type="button" aria-label={playing ? 'Pause the slides' : 'Play the slides'} onClick={() => setPlaying(p => !p)}>

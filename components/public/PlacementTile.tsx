@@ -7,9 +7,8 @@ import { CompanyLogo } from '@/components/CompanyLogo'
 import { Headshot } from './Headshot'
 import { LinkedInLink } from './LinkedInLink'
 
-/** `photos` is off for a class where nobody has one, so it isn't a wall of FIG
- *  logos. `priority` loads the photo first, for people at the top of a page. */
-export function PlacementTile({ p, photos, priority }: { p: PublicPlacement; photos: boolean; priority?: boolean }) {
+/** `photos` is off for a class where nobody has one, so it isn't a wall of FIG logos. */
+export function PlacementTile({ p, photos }: { p: PublicPlacement; photos: boolean }) {
   const { site, logo } = companyInfo(p.company, p.company_url)
   const words = p.company.trim().split(/\s+/)
   const lastWord = words.pop()
@@ -27,7 +26,7 @@ export function PlacementTile({ p, photos, priority }: { p: PublicPlacement; pho
     <li className={photos ? 'person-card' : 'person-card no-photo'}>
       {photos && (
         <div className="person-photo">
-          <Headshot src={p.headshot_url} name={p.name} sizes="(max-width: 600px) 112px, 280px" priority={priority} />
+          <Headshot src={p.headshot_url} name={p.name} sizes="(max-width: 600px) 112px, 280px" />
         </div>
       )}
       <div className="person-who">

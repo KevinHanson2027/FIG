@@ -29,11 +29,10 @@ export const PAGES: PageConfig[] = [
     sections: [
       {
         title: 'Hero Banner', fields: [
+          { key: 'hero_image',        label: 'Hero Image',       type: 'image',    default: '/Website Assets/Home/Dolan.jpeg' },
           { key: 'hero_title',        label: 'Hero Title',       type: 'text',     default: 'Fairfield Investment Group' },
           { key: 'hero_btn_text',     label: 'Button Text',      type: 'text',     default: 'Learn More' },
           { key: 'hero_btn_url',      label: 'Button URL',       type: 'url',      default: '/about' },
-          { key: 'hero_placements',   label: 'Rotating Panel — Placements Heading', type: 'text', default: 'Where our members work', hint: 'Above a few people from the Placements page, picked at random on every visit.' },
-          { key: 'hero_holdings',     label: 'Rotating Panel — Holdings Heading',   type: 'text', default: 'What we invest in',      hint: 'Above a few stocks from the portfolio, picked at random on every visit.' },
         ],
       },
       {
@@ -62,18 +61,16 @@ export const PAGES: PageConfig[] = [
       },
       {
         title: 'Placements Section', fields: [
-          { key: 'placements_title', label: 'Heading', type: 'text',     default: 'Our Placements' },
+          { key: 'placements_title', label: 'Heading', type: 'text',     default: 'Our Placements', hint: 'The carousel beside this text shows people from the Placements page, picked at random on every visit.' },
           { key: 'placements_text',  label: 'Body',    type: 'textarea', default: 'See where FIG members and alumni work, class by class, from wealth management and capital markets to accounting, consulting and sales.' },
           { key: 'placements_btn',   label: 'Button',  type: 'text',     default: 'See Placements' },
-          { key: 'placements_image', label: 'Image',   type: 'image',    default: '/Website Assets/About/Our Placements.png' },
         ],
       },
       {
         title: 'Our Holdings Section', fields: [
-          { key: 'holdings_title', label: 'Heading', type: 'text',     default: 'Our Holdings' },
+          { key: 'holdings_title', label: 'Heading', type: 'text',     default: 'Our Holdings', hint: 'The carousel beside this text shows stocks from the portfolio, picked at random on every visit.' },
           { key: 'holdings_text',  label: 'Body',    type: 'textarea', default: 'See exactly how the Fairfield Investment Group manages its real-capital portfolio. This page provides full transparency into our current investments, including real-time performance data, asset allocation, and the rationale behind our investment decisions.' },
           { key: 'holdings_btn',   label: 'Button',  type: 'text',     default: 'View Holdings' },
-          { key: 'holdings_image', label: 'Photo',   type: 'image',    default: '/Website Assets/Home/Fairfield University Campus Home Background.png' },
         ],
       },
       {

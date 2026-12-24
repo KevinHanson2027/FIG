@@ -260,9 +260,9 @@ Everyone who had the role has it again right away.
 - **Website text and photos:** **Website → Pages** has a tab for each public page. The History,
   Mission, & Values text comes from FIG's Constitution, so if the Constitution changes, change that
   page too.
-- **Homepage panel:** the slides at the top take turns between members' placements and FIG's stocks.
-  Every visit picks different ones at random, so there's nothing to update. Only people with a photo
-  are picked.
+- **Homepage carousels:** the ones beside Our Placements and Our Holdings show members' placements and
+  FIG's stocks. Every visit picks different ones at random, so there's nothing to update. Only people
+  with a photo are picked.
 - **Website feedback:** anyone can send a bug, change or idea from the sidebar. It's emailed to
   `SITE_OWNER_EMAIL` (or the co-presidents) and listed in **Control Panel → Website feedback**,
   where **Copy open feedback** copies every open request as plain text for whoever makes the

@@ -17,7 +17,7 @@ function today(q: Quote | undefined) {
   return { tone: up ? 'up' : 'down', dollars: `${up ? '+' : ''}${q.change.toFixed(2)}`, percent: pct(q.changePct) }
 }
 
-/** Stocks with their logo and today's price, which appears once it's fetched. */
+/** Stocks with their logo, price and change, which appear once they're fetched. */
 export function HoldingTiles({ stocks }: { stocks: PublicHolding[] }) {
   const quotes = useLiveQuotes(stocks.map(s => s.ticker))
   return (
@@ -29,7 +29,7 @@ export function HoldingTiles({ stocks }: { stocks: PublicHolding[] }) {
           <li key={s.ticker}>
             <StockLogo symbol={s.ticker} name={s.name} size={40} />
             <span className="holding-tile-who"><strong>{s.ticker}</strong><span>{s.name}</span></span>
-            <span className="holding-tile-price">{q && <>{money(q.price, true)} <span className={tone}>{percent} today</span></>}</span>
+            <span className="holding-tile-price" aria-live="off">{q && <>{money(q.price, true)} <span className={tone}>{percent}</span></>}</span>
           </li>
         )
       })}
