@@ -104,7 +104,7 @@ Push to `main`; Vercel deploys automatically.
 ### 8. Load the holdings from Fidelity
 1. On Fidelity.com: **Accounts → Positions** → the download icon. You get a file like
    `Portfolio_Positions_Nov-17-2026.csv`.
-2. In the portal: **Portfolio → Holdings → Update from Fidelity** → choose that file.
+2. In the portal: **Portfolio → Update from Fidelity** (top right) → choose that file.
 3. Review the preview: share counts and cost basis, new positions (pick their sector), holdings
    no longer in the account (checked ones are marked as sold) and the cash balance. Click
    **Apply update**.
@@ -184,8 +184,10 @@ A member can have several. Everyone is an **Analyst**.
   your first meeting. Settings reminds you when it's from last semester. The old one stops
   working; members who already have a password aren't affected.
 - **Holdings:** after each trade, or at least monthly, download Fidelity's positions file and run
-  **Portfolio → Holdings → Update from Fidelity**. Add the purchase date for anything new in the
-  preview. The Holdings tab shows when the numbers are over a month old.
+  **Portfolio → Update from Fidelity**. Add the purchase date for anything new in the
+  preview. The top of the Portfolio page shows when
+  the last positions file was uploaded and by whom, and turns amber once the numbers are over a
+  month old.
 - **Portfolio tabs:** Overview (fund value, 1D / 1M / YTD, vs. the S&P 500, best and worst
   holdings, markets and the economy), Holdings, Heatmap, Calendar and Markets. All of it updates on
   its own:

@@ -373,7 +373,7 @@ export function PortfolioHeatmap({ items, sized, quotedAt = null }: { items: Hea
         </div>
         {!sized && !split && (
           <p className="ui-hint" style={{ marginBottom: 10 }}>
-            Boxes are all the same size until share counts are in. Use Update from Fidelity on the <Link href="/portal/portfolio?tab=holdings" className="ui-link">Holdings</Link> tab.
+            Boxes are all the same size until share counts are in. Co-presidents and the PPG manager can add them with Update from Fidelity.
           </p>
         )}
         {undated > 0 && (

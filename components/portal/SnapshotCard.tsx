@@ -76,7 +76,7 @@ export function SnapshotCard({ market, bases, canEdit, year }: {
           <div className="snapshot-sub">
             {portfolio.hasValues
               ? <>{portfolio.costCovered ? <>Cost basis {money(portfolio.cost)} · </> : null}Cash {money(portfolio.cash)}</>
-              : 'Update from Fidelity on the Holdings tab to show values.'}
+              : 'Values appear after the holdings are updated from Fidelity.'}
           </div>
         </div>
         <dl className="snapshot-returns">

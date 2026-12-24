@@ -351,7 +351,7 @@ export type RecruitingSettings = {
   intro: string
   form_url: string // external application form; blank = the built-in /apply form
 }
-/** The last Fidelity positions file imported (Portfolio → Holdings → Update from Fidelity). */
+/** The last Fidelity positions file imported (Portfolio → Update from Fidelity). */
 export type FidelitySync = {
   as_of: string | null
   label: string | null

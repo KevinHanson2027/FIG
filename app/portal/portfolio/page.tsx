@@ -7,11 +7,12 @@ import { getSectors, getSettings } from '@/lib/data'
 import { loadPortfolio, sinceFirstBuy } from '@/lib/holdings'
 import { getCalendar } from '@/lib/calendar'
 import { PORTFOLIO_LEVEL } from '@/lib/portfolio'
-import { day, priceTime, todayET } from '@/lib/format'
+import { day, priceTime, stamp, todayET } from '@/lib/format'
 import type { FidelitySync, Holding, Snapshot } from '@/lib/types'
 import { Card, EmptyState, Notice, PageHeader } from '@/components/portal/ui'
 import { LineChart, VIZ } from '@/components/portal/charts'
 import { LiveHoldings } from '@/components/portal/HoldingsTable'
+import { HoldingsImportButton } from '@/components/portal/HoldingsImportButton'
 import { LivePortfolioHeatmap } from '@/components/portal/PortfolioHeatmap'
 import { PortfolioCalendar, monthGrid } from '@/components/portal/PortfolioCalendar'
 import { PortfolioSnapshot, SnapshotSkeleton } from '@/components/portal/PortfolioSnapshot'
@@ -24,12 +25,16 @@ import { LivePortfolio } from '@/components/portal/LivePortfolio'
 
 export const metadata = { title: 'Portfolio' }
 
-/** Label for the last Fidelity import, and whether it's over a month old. */
+/** The last Fidelity import: the file's date, whether that's over a month old, and who uploaded it when. */
 function syncInfo(sync: FidelitySync | null) {
   if (!sync) return null
   const asOf = sync.as_of ?? sync.imported_at.slice(0, 10)
   const age = (Date.parse(`${todayET()}T00:00:00Z`) - Date.parse(`${asOf}T00:00:00Z`)) / 86_400_000
-  return { label: sync.label ?? day(asOf), stale: age > 35 }
+  return {
+    label: sync.label ?? day(asOf),
+    stale: age > 35,
+    uploaded: `${stamp(sync.imported_at)}${sync.imported_by ? ` by ${sync.imported_by}` : ''}`,
+  }
 }
 
 type SoldHolding = Pick<Holding, 'id' | 'ticker' | 'name' | 'sector' | 'purchased_on' | 'sold_on'>
@@ -53,9 +58,19 @@ export default async function PortfolioPage({ searchParams }: { searchParams: { 
           <>
             {sync ? `Shares and cost basis from Fidelity, ${sync.label}.` : "FIG's holdings with live prices."}
             {tab !== 'calendar' && <>{' '}<LivePrices quotedAt={portfolio.quotedAt} asOf={priceTime(portfolio.quotedAt)} /></>}
+            {(sync || canImport) && (
+              <span className={`last-upload${sync?.stale ? ' holdings-stale' : ''}`}>
+                {sync ? `Last Fidelity upload: ${sync.uploaded}` : 'No Fidelity file uploaded yet'}
+              </span>
+            )}
           </>
         }
-        actions={access.hasPpg ? <Link href="/portal/ppg" className="ui-btn ui-btn-secondary"><ChartLine size={16} /> Advanced analytics</Link> : null}
+        actions={access.hasPpg || canImport ? (
+          <>
+            {access.hasPpg && <Link href="/portal/ppg" className="ui-btn ui-btn-secondary"><ChartLine size={16} /> Advanced analytics</Link>}
+            {canImport && <HoldingsImportButton sectors={investment} lastUpload={sync?.uploaded ?? null} />}
+          </>
+        ) : null}
       />
       <PortfolioTabs active={tab} />
     </>
@@ -164,7 +179,7 @@ export default async function PortfolioPage({ searchParams }: { searchParams: { 
       {portfolio.missingShares > 0 && canImport && (
         <div style={{ marginBottom: 20 }}>
           <Notice tone="warn">
-            {portfolio.missingShares} holdings have no share count yet. <Link href="/portal/portfolio?tab=holdings" className="ui-link">Update from Fidelity on the Holdings tab</Link> so values and the performance chart work.
+            {portfolio.missingShares} holdings have no share count yet. Use Update from Fidelity above so values and the performance chart work.
           </Notice>
         </div>
       )}

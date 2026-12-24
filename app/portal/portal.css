@@ -447,6 +447,7 @@ a.portal-action:hover { border-color: var(--ui-line-strong); background: var(--u
 .holdings-grid tfoot td { background: var(--ui-bg); border-top: 1px solid var(--ui-line); border-bottom: 0; font-weight: 600; color: var(--ui-ink); }
 .holdings-grid tfoot tr + tr td { border-top: 1px solid var(--ui-line-strong); }
 .holdings-stale { color: var(--ui-amber) !important; }
+.last-upload { display: block; margin-top: 4px; }
 .sold-holdings { margin-top: 24px; }
 .sold-holdings > summary {
   display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap;

@@ -97,6 +97,14 @@ export function dateTime(iso: string | null | undefined) {
   })
 }
 
+/** A timestamp with its year: "Dec 23, 2026, 2:31 PM ET". */
+export function stamp(iso: string | null | undefined) {
+  if (!iso) return '—'
+  return `${new Date(iso).toLocaleString('en-US', {
+    timeZone: TZ, month: 'short', day: 'numeric', year: 'numeric', hour: 'numeric', minute: '2-digit',
+  })} ET`
+}
+
 export function shortDate(iso: string | null | undefined) {
   if (!iso) return '—'
   return new Date(iso).toLocaleDateString('en-US', { timeZone: TZ, month: 'short', day: 'numeric', year: 'numeric' })

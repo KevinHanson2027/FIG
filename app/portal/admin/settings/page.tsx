@@ -1,7 +1,8 @@
+import Link from 'next/link'
 import { CircleCheck, CircleX, Server } from 'lucide-react'
 import { requireMember } from '@/lib/auth'
 import { createClient } from '@/lib/supabase/server'
-import { graduatedClass, todayET } from '@/lib/format'
+import { graduatedClass, stamp, todayET } from '@/lib/format'
 import { createAdminClient, hasServiceRole } from '@/lib/supabase/admin'
 import { isEmailConfigured } from '@/lib/email'
 import { getOrigin } from '@/lib/accounts'
@@ -13,7 +14,7 @@ import { AdminTabs } from '../AdminTabs'
 
 export const metadata = { title: 'Settings' }
 
-function Check({ ok, label, help }: { ok: boolean; label: string; help: string }) {
+function Check({ ok, label, help }: { ok: boolean; label: string; help: React.ReactNode }) {
   return (
     <li className="ui-list-item" style={{ padding: '10px 0', alignItems: 'flex-start' }}>
       {ok ? <CircleCheck size={18} style={{ color: 'var(--ui-green)', flexShrink: 0 }} /> : <CircleX size={18} style={{ color: 'var(--ui-amber)', flexShrink: 0 }} />}
@@ -75,8 +76,12 @@ export default async function SettingsPage() {
                 : 'Feedback is saved here and emailed to the co-presidents. Add SITE_OWNER_EMAIL (step 3) to send it to the website owner instead.'} />
               <Check ok={Boolean(process.env.CRON_SECRET)} label="Daily snapshot" help={process.env.CRON_SECRET ? 'Portfolio value is recorded every weekday evening and the database stays awake.' : 'Add CRON_SECRET so the daily job can run (step 6).'} />
               <Check ok={fidelityFresh} label="Holdings from Fidelity" help={
-                fidelityDate ? `Shares and cost basis as of ${fidelity?.label ?? fidelityDate}${fidelityFresh ? '.' : ', over a month ago.'} Portfolio → Holdings → Update from Fidelity.`
-                : 'Not imported yet. Portfolio → Holdings → Update from Fidelity (step 8).'} />
+                <>
+                  {fidelity
+                    ? `Last upload: ${stamp(fidelity.imported_at)}${fidelity.imported_by ? ` by ${fidelity.imported_by}` : ''}. Shares and cost basis as of ${fidelity.label ?? fidelityDate}${fidelityFresh ? '.' : ', over a month ago.'}`
+                    : 'Nothing uploaded yet (step 8).'}{' '}
+                  <Link href="/portal/portfolio" className="ui-link">Upload a new file from Portfolio</Link>
+                </>} />
             </ul>
           </Card>
         </div>

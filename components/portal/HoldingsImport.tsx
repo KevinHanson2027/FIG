@@ -16,7 +16,12 @@ type LoadedFile = { name: string; text: string }
 const MAX_BYTES = 900_000
 
 /** "Update from Fidelity": drop a Fidelity CSV, review what changes, apply. */
-export function HoldingsImport({ sectors, onClose }: { sectors: string[]; onClose: () => void }) {
+export function HoldingsImport({ sectors, lastUpload, onClose }: {
+  sectors: string[]
+  /** When the last positions file was uploaded and by whom, as text. */
+  lastUpload: string | null
+  onClose: () => void
+}) {
   const router = useRouter()
   const toast = useToast()
   const [file, setFile] = useState<LoadedFile | null>(null)
@@ -119,6 +124,7 @@ export function HoldingsImport({ sectors, onClose }: { sectors: string[]; onClos
             <input type="file" accept=".csv,text/csv" className="ui-sr-only" disabled={busy !== ''}
               onChange={e => { choose(e.target.files?.[0]); e.target.value = '' }} />
           </label>
+          <p className="ui-hint" style={{ marginTop: 12 }}>{lastUpload ? `Last positions upload: ${lastUpload}.` : 'No positions file has been uploaded yet.'}</p>
           <ol className="import-steps">
             <li><strong>Shares, cost basis, bonds and cash:</strong> on Fidelity.com open <em>Accounts → Positions</em> and use the download icon. Do this after every trade, or at least monthly.</li>
             <li><strong>When each holding was bought:</strong> open <em>Activity &amp; Orders → History</em>, choose the longest date range, and download. A spreadsheet with <em>Symbol</em> and <em>Date</em> columns, saved as CSV, works too.</li>

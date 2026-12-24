@@ -1,6 +1,6 @@
 'use client'
 import { Fragment, useMemo, useState } from 'react'
-import { ArrowDown, ArrowUp, ChevronDown, ChevronRight, Download, ExternalLink, FileUp, Pencil, Plus } from 'lucide-react'
+import { ArrowDown, ArrowUp, ChevronDown, ChevronRight, Download, ExternalLink, Pencil, Plus } from 'lucide-react'
 import { createClient } from '@/lib/supabase/client'
 import type { AssetType, Holding } from '@/lib/types'
 import { bondYields, PORTFOLIO_LEVEL, priceUnit, type Position } from '@/lib/portfolio'
@@ -8,7 +8,6 @@ import { day, money, num, pct, shortDate, todayET } from '@/lib/format'
 import { Modal } from './Modal'
 import { must, useConfirm, useMutation } from './feedback'
 import { EmptyState } from './ui'
-import { HoldingsImport } from './HoldingsImport'
 import { Tick, usePortfolio } from './LivePortfolio'
 
 type SortKey = 'ticker' | 'sector' | 'shares' | 'cost_basis' | 'dayChangePct' | 'value' | 'gainPct' | 'purchased_on'
@@ -95,7 +94,6 @@ export function HoldingsTable({ positions, hasValues, editableSectors, sectorOpt
   const [filter, setFilter] = useState('All')
   const [sort, setSort] = useState<{ key: SortKey; asc: boolean }>({ key: hasValues ? 'value' : 'ticker', asc: !hasValues })
   const [editing, setEditing] = useState<Holding | 'new' | null>(null)
-  const [importing, setImporting] = useState(false)
   const [open, setOpen] = useState<Set<string>>(new Set())
   const today = todayET()
   const canEdit = (sector: string | null) => canManageAll || (sector !== null && editableSectors.includes(sector))
@@ -172,7 +170,6 @@ export function HoldingsTable({ positions, hasValues, editableSectors, sectorOpt
         </div>
         <div className="ui-row">
           <button type="button" className="ui-btn ui-btn-ghost ui-btn-sm" onClick={exportCsv}><Download size={15} /> CSV</button>
-          {canImport && <button type="button" className="ui-btn ui-btn-secondary ui-btn-sm" onClick={() => setImporting(true)}><FileUp size={15} /> Update from Fidelity</button>}
           {canAdd && <button type="button" className="ui-btn ui-btn-primary ui-btn-sm" onClick={() => setEditing('new')}><Plus size={15} /> Add holding</button>}
         </div>
       </div>
@@ -302,7 +299,6 @@ export function HoldingsTable({ positions, hasValues, editableSectors, sectorOpt
           onClose={() => setEditing(null)}
         />
       )}
-      {importing && <HoldingsImport sectors={sectorOptions} onClose={() => setImporting(false)} />}
     </section>
   )
 }
