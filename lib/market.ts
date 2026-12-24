@@ -294,23 +294,38 @@ async function getYahooSession(fresh = false) {
   }
 }
 
-/** A company's website ("https://www.nike.com"), from Yahoo's profile. Null for funds and unknown tickers. */
-export async function getCompanyWebsite(symbol: string): Promise<string | null> {
+/** One part ("module") of what Yahoo knows about a symbol. Null if it didn't answer. */
+async function quoteSummary(symbol: string, module: string) {
   for (const fresh of [false, true]) {
     const session = await getYahooSession(fresh)
     if (!session) return null
-    const url = `https://query2.finance.yahoo.com/v10/finance/quoteSummary/${encodeURIComponent(symbol)}?modules=assetProfile&crumb=${encodeURIComponent(session.crumb)}`
+    const url = `https://query2.finance.yahoo.com/v10/finance/quoteSummary/${encodeURIComponent(symbol)}?modules=${module}&crumb=${encodeURIComponent(session.crumb)}`
     try {
       const res = await fetch(url, { headers: { ...HEADERS, cookie: session.cookie }, cache: 'no-store' })
       if (res.status === 401 || res.status === 403) continue // session expired: try once more with a new one
       if (!res.ok) return null
-      const site = (await res.json())?.quoteSummary?.result?.[0]?.assetProfile?.website
-      return typeof site === 'string' && /^https?:\/\//i.test(site) ? new URL(site).origin : null
+      return (await res.json())?.quoteSummary?.result?.[0]?.[module] ?? null
     } catch {
       return null
     }
   }
   return null
+}
+
+/** A company's website ("https://www.nike.com"), from Yahoo's profile. Null for funds and unknown tickers. */
+export async function getCompanyWebsite(symbol: string): Promise<string | null> {
+  const site = (await quoteSummary(symbol, 'assetProfile'))?.website
+  try {
+    return typeof site === 'string' && /^https?:\/\//i.test(site) ? new URL(site).origin : null
+  } catch {
+    return null
+  }
+}
+
+/** The tickers in an index ("^DJI"). Empty if Yahoo didn't answer. */
+export async function getIndexMembers(index: string): Promise<string[]> {
+  const list = (await quoteSummary(index, 'components'))?.components
+  return Array.isArray(list) ? list.filter((s): s is string => typeof s === 'string') : []
 }
 
 export type EarningsDate = { symbol: string; date: string; estimate: boolean; time: 'before open' | 'after close' | null }

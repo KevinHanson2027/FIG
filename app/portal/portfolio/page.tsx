@@ -7,12 +7,14 @@ import { createClient } from '@/lib/supabase/server'
 import { getSectors, getSettings } from '@/lib/data'
 import { loadClosedTrades, loadPortfolio, sinceFirstBuy } from '@/lib/holdings'
 import { withoutSale, type SoldHolding } from '@/lib/closed'
+import { loadDow } from '@/lib/dow'
 import { getCalendar } from '@/lib/calendar'
 import { day, priceTime, stamp, todayET } from '@/lib/format'
-import type { FidelitySync, Snapshot } from '@/lib/types'
+import type { FidelitySync, Holding, Snapshot } from '@/lib/types'
 import { Card, EmptyState, Notice, PageHeader } from '@/components/portal/ui'
 import { LineChart } from '@/components/portal/charts'
 import { VIZ } from '@/lib/viz'
+import { AllocationCharts, DowComparison } from '@/components/portal/Allocation'
 import { LiveHoldings } from '@/components/portal/HoldingsTable'
 import { ClosedPositions } from '@/components/portal/ClosedPositions'
 import { HoldingsImportButton } from '@/components/portal/HoldingsImportButton'
@@ -40,7 +42,7 @@ function syncInfo(sync: FidelitySync | null) {
   }
 }
 
-const TABS = ['overview', 'holdings', 'closed', 'heatmap', 'calendar'] as const
+const TABS = ['overview', 'holdings', 'allocation', 'closed', 'heatmap', 'calendar'] as const
 type Tab = (typeof TABS)[number]
 const DAY = 86_400_000
 
@@ -99,6 +101,20 @@ export default async function PortfolioPage({ searchParams }: { searchParams: { 
           canImport={canImport}
           spySince={spySince}
         />
+      </LivePortfolio>
+    )
+  }
+
+  if (tab === 'allocation') {
+    return (
+      <LivePortfolio seed={seed}>
+        {header}
+        <div className="ui-stack">
+          <AllocationCharts sectors={investment} />
+          <Suspense fallback={<div className="ui-skeleton" style={{ height: 480, borderRadius: 8 }} />}>
+            <DowSection holdings={seed.holdings} sectors={investment} />
+          </Suspense>
+        </div>
       </LivePortfolio>
     )
   }
@@ -208,7 +224,8 @@ export default async function PortfolioPage({ searchParams }: { searchParams: { 
             </EmptyState>
           )}
         </Card>
-        <Card title={<><PieChart size={18} /> Allocation</>} description={portfolio.hasValues ? 'Share of total value by sector' : 'Number of holdings by sector'}>
+        <Card title={<><PieChart size={18} /> Allocation</>} description={portfolio.hasValues ? 'Share of total value by sector' : 'Number of holdings by sector'}
+          actions={portfolio.hasValues ? <Link href="/portal/portfolio?tab=allocation" className="ui-link ui-small">See more</Link> : undefined}>
           <AllocationBars />
         </Card>
       </div>
@@ -224,6 +241,11 @@ export default async function PortfolioPage({ searchParams }: { searchParams: { 
       </Card>
     </LivePortfolio>
   )
+}
+
+/** The Dow takes a moment longer to load than the holdings, so it streams in after the charts. */
+async function DowSection({ holdings, sectors }: { holdings: Holding[]; sectors: string[] }) {
+  return <DowComparison dow={await loadDow(holdings, sectors)} sectors={sectors} />
 }
 
 function indexSeries(values: (number | null)[]) {

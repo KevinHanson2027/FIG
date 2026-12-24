@@ -24,11 +24,12 @@ export async function SectorTabs({ active, memberId }: { active: 'overview' | 't
   )
 }
 
-export function PortfolioTabs({ active }: { active: 'overview' | 'holdings' | 'closed' | 'heatmap' | 'calendar' | 'markets' }) {
+export function PortfolioTabs({ active }: { active: 'overview' | 'holdings' | 'allocation' | 'closed' | 'heatmap' | 'calendar' | 'markets' }) {
   return (
     <SubNav label="Portfolio" items={[
       { href: '/portal/portfolio', label: 'Overview', active: active === 'overview' },
       { href: '/portal/portfolio?tab=holdings', label: 'Holdings', active: active === 'holdings' },
+      { href: '/portal/portfolio?tab=allocation', label: 'Allocation', active: active === 'allocation' },
       { href: '/portal/portfolio?tab=closed', label: 'Closed positions', active: active === 'closed' },
       { href: '/portal/portfolio?tab=heatmap', label: 'Heatmap', active: active === 'heatmap' },
       { href: '/portal/portfolio?tab=calendar', label: 'Calendar', active: active === 'calendar' },

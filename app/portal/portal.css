@@ -547,6 +547,61 @@ a.portal-action:hover { border-color: var(--ui-line-strong); background: var(--u
 .ui-segmented button.on { background: #fff; color: var(--ui-ink); box-shadow: var(--ui-shadow-1); }
 .ui-segmented button:focus-visible { outline: none; box-shadow: var(--ui-focus); }
 
+/* ---------- Allocation ---------- */
+.alloc { position: relative; }
+.alloc ul { list-style: none; margin: 0; padding: 0; }
+.alloc-row { border-radius: 6px; outline: none; transition: opacity 0.15s; }
+.alloc-row.faded { opacity: 0.4; }
+.alloc-row:focus-visible { box-shadow: var(--ui-focus); }
+.alloc-name { font-size: var(--fs-table); color: var(--ui-text); }
+.alloc-bars { display: grid; grid-template-columns: auto minmax(0, 1fr); column-gap: 16px; }
+.alloc-bars li { display: grid; grid-column: 1 / -1; grid-template-columns: subgrid; align-items: center; min-height: 32px; }
+.alloc-track { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.alloc-bar { flex: none; height: 16px; min-width: 2px; border-radius: 0 4px 4px 0; }
+.alloc-amount { font-size: var(--fs-label); font-weight: 600; color: var(--ui-ink); font-variant-numeric: tabular-nums; }
+.alloc-split { display: grid; grid-template-columns: minmax(0, 264px) max-content; justify-content: space-evenly; align-items: center; gap: 24px; }
+.alloc-pie { display: block; width: 100%; height: auto; }
+.alloc-pie text { font-size: 13px; font-weight: 600; pointer-events: none; }
+.alloc-slice { transition: opacity 0.15s; }
+.alloc-slice.faded { opacity: 0.35; }
+.alloc-legend li { display: flex; align-items: center; gap: 8px; min-height: 32px; }
+.alloc-legend .alloc-name { flex: 1; min-width: 0; }
+.alloc-legend strong { margin-left: 8px; font-size: var(--fs-table); font-weight: 600; color: var(--ui-ink); font-variant-numeric: tabular-nums; }
+.alloc-key { flex: none; width: 10px; height: 10px; border-radius: 3px; }
+.alloc-tip dl { margin-top: 8px; }
+.alloc-dow tbody th { font-size: var(--fs-table); font-weight: 600; color: var(--ui-ink); }
+.alloc-dow tbody :is(th, td) { padding-top: 8px; padding-bottom: 8px; }
+/* One line down the middle for "same weight as the Dow", with the bars growing away from it. */
+.alloc-dow .alloc-diff { position: relative; width: 40%; min-width: 160px; padding-left: 0; padding-right: 0; }
+.alloc-dow thead .alloc-diff span { display: inline-block; width: 50%; }
+.alloc-dow thead .alloc-diff span + span { text-align: right; }
+.alloc-dow tbody .alloc-diff::before { content: ''; position: absolute; top: 0; bottom: 0; left: 50%; border-left: 1px solid var(--ui-line-strong); }
+.alloc-dow tbody .alloc-diff span { position: absolute; top: 50%; height: 16px; margin-top: -8px; }
+.alloc-diff .over { left: 50%; border-radius: 0 4px 4px 0; }
+.alloc-diff .under { right: 50%; border-radius: 4px 0 0 4px; }
+.alloc-foot { padding: 16px 24px 24px; border-top: 1px solid var(--ui-line); font-size: var(--fs-label); line-height: 1.5; color: var(--ui-muted); }
+.alloc-foot summary { margin-top: 8px; font-weight: 600; color: var(--ui-ink); cursor: pointer; }
+.alloc-foot dl { display: grid; gap: 8px; margin: 12px 0 0; }
+.alloc-foot dt { font-weight: 600; color: var(--ui-ink); }
+.alloc-foot dt span { font-weight: 400; color: var(--ui-muted); }
+.alloc-foot dd { margin: 2px 0 0; }
+/* Small laptops: the pie shrinks beside its list, so its numbers grow to stay readable. Below that, one card per row. */
+@media (max-width: 1340px) { .alloc-pie text { font-size: 16px; } }
+@media (max-width: 1240px) {
+  .alloc-cards { grid-template-columns: minmax(0, 1fr); }
+  .alloc-pie text { font-size: 13px; }
+}
+@media (max-width: 640px) {
+  .alloc-split { grid-template-columns: minmax(0, 1fr); }
+  .alloc-pie { max-width: 240px; margin: 0 auto; }
+  .alloc-dow .hide-sm, .alloc-dow thead .alloc-diff span { display: none; }
+  .alloc-dow .alloc-diff { width: 100%; min-width: 72px; }
+  .alloc-dow :is(th, td):first-child { padding-right: 8px; }
+  .alloc-dow :is(th, td):last-child { padding-left: 8px; }
+  .alloc-dow tbody th { white-space: normal; }
+  .alloc-dow th .cell-sub { min-width: 112px; white-space: nowrap; } /* keeps most names on one line */
+}
+
 /* ---------- Overview snapshot ---------- */
 .snapshot { margin-bottom: 24px; padding: 24px; }
 .snapshot-fund { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 24px 48px; }

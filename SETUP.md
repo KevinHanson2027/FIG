@@ -183,7 +183,7 @@ A member can have several. Everyone is an **Analyst**.
 
 | Role | Gets |
 |---|---|
-| Analyst (everyone) | Home (portfolio and market snapshot, today's biggest movers, portfolio news, each filterable by sector), Portfolio (overview, holdings, closed positions, markets), Sector Workspace (what needs you, assignments, attendance, resources, interviews), My Profile, referrals |
+| Analyst (everyone) | Home (portfolio and market snapshot, today's biggest movers, portfolio news, each filterable by sector), Portfolio (overview, holdings, allocation compared with the Dow Jones, closed positions, markets), Sector Workspace (what needs you, assignments, attendance, resources, interviews), My Profile, referrals |
 | Portfolio Manager | Sector Team: roster (attendance, abroad, leadership interest), assign tasks, take attendance, manage the sector's holdings, post to their sector |
 | Recruiting | Pipeline (referrals and candidates), interviews, the application form link |
 | Admin (Co-Presidents) | Everything, plus the Control Panel, the website editor, Update from Fidelity (holdings, cash and sales) and the calendar's extra dates |
@@ -215,12 +215,16 @@ Everyone who had the role has it again right away.
   the last positions file was uploaded and by whom, and turns amber once the numbers are over a
   month old.
 - **Portfolio tabs:** Overview (fund value, 1D / 1M / YTD, vs. the S&P 500, best and worst
-  holdings, markets and the economy), Holdings, Closed positions, Heatmap, Calendar and Markets.
-  Closed positions changes when a sale is added. The rest updates on its own:
+  holdings, markets and the economy), Holdings, Allocation, Closed positions, Heatmap, Calendar and
+  Markets. Closed positions changes when a sale is added. The rest updates on its own:
   - 1D is live. 1M and YTD come from the daily values the daily job records (step 6), so 1M
     appears a month after `CRON_SECRET` is set. For this year only, enter the fund's value on
     Dec 31 in **Control Panel → Settings → Portfolio settings** so YTD shows now; from next year
     it's automatic.
+  - **Allocation** shows the dollars and the weight in each sector, and how far each one is above or
+    below its weight in the Dow Jones. The Dow's weights come from its 30 companies' share prices,
+    and Yahoo Finance says which companies those are. A Dow company that FIG holds counts under the
+    sector it has in Holdings. The names and sectors of the rest are in `lib/dow.ts`.
   - The **Calendar** fills in each holding's earnings (Yahoo Finance), FOMC decisions (the Fed), CPI,
     PPI, the jobs report and JOLTS (BLS), GDP and PCE (BEA), and market holidays. FIG events
     created in Attendance (type *Event*) appear too. Co-presidents can add other dates and follow

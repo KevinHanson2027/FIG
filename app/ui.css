@@ -329,8 +329,8 @@
   white-space: nowrap;
 }
 .ui-table td { padding: 14px 16px; border-bottom: 1px solid var(--ui-line); vertical-align: middle; color: var(--ui-text); }
-.ui-table tbody tr:last-child td { border-bottom: 0; }
-.ui-table tbody tr:hover td { background: var(--ui-bg); }
+.ui-table tbody tr:last-child :is(th, td) { border-bottom: 0; }
+.ui-table tbody tr:hover :is(th, td) { background: var(--ui-bg); }
 /* A table that fills a card lines up with the card's title. */
 .ui-card-body.tight .ui-table :is(th, td):first-child,
 .ui-card > .ui-table-wrap .ui-table :is(th, td):first-child { padding-left: 24px; }
