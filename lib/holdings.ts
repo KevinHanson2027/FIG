@@ -5,7 +5,7 @@ import { getHistory, getQuotes, type HistoryRange } from '@/lib/market'
 import { getSettings } from '@/lib/data'
 import { todayET } from '@/lib/format'
 import { buildPortfolio, type PortfolioSeed, type Position, type SpyReturns } from '@/lib/portfolio'
-import type { ClosedTrade, Holding } from '@/lib/types'
+import type { ClosedTrade, Holding, Snapshot } from '@/lib/types'
 
 /** Active holdings priced with live quotes, plus cash from settings. Cached per request.
  *  `seed` goes to <LivePortfolio>, which keeps the numbers live in the browser. */
@@ -29,6 +29,20 @@ export const loadPortfolio = cache(async () => {
     seed,
   }
 })
+
+/** The fund's value at the end of every saved day, oldest first. */
+export async function loadSnapshots(): Promise<Snapshot[]> {
+  const supabase = await createClient()
+  const out: Snapshot[] = []
+  const page = 1000 // the most rows Supabase returns at once
+  for (;;) {
+    const { data, error } = await supabase.from('portfolio_snapshots').select('snapshot_date, total_value, benchmark_close')
+      .order('snapshot_date').range(out.length, out.length + page - 1)
+    if (error) throw new Error(error.message)
+    out.push(...(data as Snapshot[]))
+    if (data.length < page) return out
+  }
+}
 
 /** Every recorded sale, newest first. Null until schema v8 has run (there's no table to read yet). */
 export async function loadClosedTrades(): Promise<ClosedTrade[] | null> {

@@ -233,9 +233,9 @@ Everyone who had the role has it again right away.
   the performance chart, today's movers and holdings news), Holdings, Allocation, Closed positions
   and Heatmap. Closed positions changes when a sale is added. The rest updates on its own:
   - 1D is live. The performance chart, 1M and YTD come from the values the daily job records
-    (step 6), so the chart starts after its first day and 1M appears a month later. For this year
-    only, enter the fund's value on Dec 31 in **Control Panel → Settings → Portfolio settings** so
-    YTD shows now; from next year it's automatic.
+    (step 6). To add earlier days, upload a CSV with **Date** and **Value** columns (and **Cash**, if
+    you have it) in **Update from Fidelity**. The S&P 500 beside it includes dividends, because the
+    fund's value does.
   - **Allocation** first compares FIG with the Dow Jones U.S. Total Market Index the way Fidelity
     does: stocks and funds only, by standard sector. The index's weights come from a fund that
     follows it (SWTSX, on Yahoo Finance), so they can be a point away from Fidelity's. A new stock's

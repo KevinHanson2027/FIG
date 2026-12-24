@@ -196,10 +196,8 @@ export type ClosedTrade = {
 export type Snapshot = {
   snapshot_date: string
   total_value: number
-  invested_value: number
-  cash: number
+  /** SPY's price that day. */
   benchmark_close: number | null
-  by_sector: Record<string, number>
 }
 
 export type ReportKind = 'monthly' | 'quarterly' | 'annual' | 'newsletter' | 'other'

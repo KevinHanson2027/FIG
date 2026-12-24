@@ -3,7 +3,7 @@
 // One point a day is saved each weekday evening; the last point is live.
 import { useMemo, useState } from 'react'
 import { ChartLine } from 'lucide-react'
-import { dayET, pct, todayET } from '@/lib/format'
+import { day, dayET, money, pct, todayET } from '@/lib/format'
 import { monthsBefore } from '@/lib/periods'
 import type { Quote } from '@/lib/types'
 import { VIZ } from '@/lib/viz'
@@ -12,11 +12,11 @@ import { usePortfolio } from './LivePortfolio'
 import { useLiveQuotes } from './live-quotes'
 import { Card, EmptyState } from './ui'
 
-/** The fund's value and SPY's close on one day. */
+/** The fund's value and SPY on one day. */
 export type DayValue = { date: string; fund: number; spy: number | null }
 
 const RANGES: { id: string; months: number }[] = [
-  { id: '1M', months: 1 }, { id: '3M', months: 3 }, { id: '6M', months: 6 }, { id: 'YTD', months: 0 }, { id: '1Y', months: 12 },
+  { id: '1M', months: 1 }, { id: '3M', months: 3 }, { id: '6M', months: 6 }, { id: 'YTD', months: 0 }, { id: '1Y', months: 12 }, { id: '3Y', months: 36 }, { id: '5Y', months: 60 },
 ]
 const SPY = ['SPY']
 
@@ -26,7 +26,12 @@ function since(values: (number | null)[]) {
   return values.map(v => (v !== null && first ? v / first - 1 : null))
 }
 
-export function PerformanceCard({ history, quotes: initial }: { history: DayValue[]; quotes: Record<string, Quote> }) {
+export function PerformanceCard({ history, quotes: initial, dividends }: {
+  history: DayValue[]
+  quotes: Record<string, Quote>
+  /** The S&P 500 numbers include its dividends. */
+  dividends: boolean
+}) {
   const portfolio = usePortfolio()
   const spy = useLiveQuotes(SPY, initial).SPY?.price ?? null
   const [range, setRange] = useState('')
@@ -52,7 +57,7 @@ export function PerformanceCard({ history, quotes: initial }: { history: DayValu
   const percent = (v: number) => pct(v, Math.abs(v * 100 - Math.round(v * 100)) < 1e-6 ? 0 : small ? 2 : 1).replace('-', '−')
 
   return (
-    <Card title="Performance" description={days.length >= 2 ? 'The fund’s value and the S&P 500, measured from the first day shown.' : undefined}>
+    <Card title="Performance" description={shown.length >= 2 ? `${money(shown[0].fund)} on ${day(shown[0].date)}, ${money(shown[shown.length - 1].fund)} now.` : undefined}>
       {days.length >= 2 ? (
         <>
           <LineChart
@@ -72,7 +77,7 @@ export function PerformanceCard({ history, quotes: initial }: { history: DayValu
               </div>
             ) : undefined}
           />
-          <p className="ui-hint" style={{ marginTop: 8 }}>Saved every weekday evening. Money added to or taken out of the fund shows up as a move.</p>
+          <p className="ui-hint" style={{ marginTop: 8 }}>{dividends && 'Both lines include dividends. '}A new value is saved every weekday evening. Money added to or taken out of the fund shows up as a move.</p>
         </>
       ) : (
         <EmptyState icon={<ChartLine size={20} />} title="Performance history is building">

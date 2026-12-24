@@ -11,7 +11,7 @@ export type KpiBases = {
   /** Fund value at the end of last year: from the snapshots, else the PPG setting. */
   year: number | null
   yearFrom: 'snapshots' | 'manual' | null
-  /** S&P 500 close at the end of last year. */
+  /** SPY at the end of last year, with the dividends since then taken into account. */
   spxYearStart: number | null
 }
 

@@ -3,7 +3,7 @@ import { useMemo, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { ArrowRight, FileSpreadsheet, Upload } from 'lucide-react'
 import { applyHoldingsImport, previewHoldingsImport } from '@/app/portal/portfolio/actions'
-import type { ClosedPlan, DatesPlan, ImportChoices, ImportPlan, PlanUpdate, PositionsPlan } from '@/lib/fidelity'
+import type { ClosedPlan, DatesPlan, ImportChoices, ImportPlan, PlanUpdate, PositionsPlan, ValuesPlan } from '@/lib/fidelity'
 import { day, money, num, todayET } from '@/lib/format'
 import { PORTFOLIO_LEVEL } from '@/lib/portfolio'
 import { Modal } from './Modal'
@@ -51,7 +51,7 @@ export function HoldingsImport({ sectors, lastUpload, onClose }: {
         setSell(new Set(res.plan.sellByDefault ? res.plan.missing.map(m => m.id) : []))
       } else if (res.plan.kind === 'closed') {
         setSales(Object.fromEntries(res.plan.added.map(a => [a.key, { sold_on: null, acquired_on: a.acquired_on, shares: a.shares }])))
-      } else {
+      } else if (res.plan.kind === 'dates') {
         setDates(new Set(res.plan.items.filter(i => i.ok).map(i => i.id)))
       }
     } catch {
@@ -79,7 +79,7 @@ export function HoldingsImport({ sectors, lastUpload, onClose }: {
         ? { account: plan.account, added, sell: [...sell] }
         : plan.kind === 'closed' ? { account: plan.account, sales }
         : { dates: [...dates] }
-      const res = await applyHoldingsImport({ text: file.text, filename: file.name, account: plan.kind === 'dates' ? undefined : plan.account, choices })
+      const res = await applyHoldingsImport({ text: file.text, filename: file.name, account: 'account' in plan ? plan.account : undefined, choices })
       if (!res.ok) { setError(res.error); return }
       toast.success(res.message)
       router.refresh()
@@ -106,7 +106,7 @@ export function HoldingsImport({ sectors, lastUpload, onClose }: {
   const changes = plan?.kind === 'positions'
     ? plan.updates.length + plan.added.length + [...sell].filter(id => !Object.values(added).some(a => a.matchId === id)).length + (plan.cash.before !== plan.cash.after ? 1 : 0)
     : plan?.kind === 'closed' ? (plan.partial ? 0 : plan.added.filter(a => sales[a.key]?.sold_on).length)
-    : plan?.kind === 'dates' ? dates.size : 0
+    : plan?.kind === 'dates' ? dates.size : plan?.days ?? 0
   const nothing = plan !== null && plan.kind !== 'positions' && changes === 0
 
   return (
@@ -148,6 +148,7 @@ export function HoldingsImport({ sectors, lastUpload, onClose }: {
             <li><strong>Shares, cost, bonds and cash:</strong> on Fidelity.com open <em>Accounts → Positions</em> and use the download icon. Do this after every trade.</li>
             <li><strong>Each purchase, with its date and price:</strong> open <em>Activity &amp; Orders → History</em>, choose the longest date range, and download. Do this after buying or selling. A spreadsheet with <em>Symbol</em>, <em>Date</em>, <em>Shares</em> and <em>Cost</em> columns, saved as CSV, works too.</li>
             <li><strong>What FIG sold:</strong> under <em>Accounts → Positions</em>, change the view to <em>Closed positions</em>, set the timeframe to <em>Custom</em> from 01/01/2013 to today, click Apply, and use the download icon.</li>
+            <li><strong>Past fund values:</strong> a spreadsheet with <em>Date</em> and <em>Value</em> columns, saved as CSV, fills in the performance chart.</li>
           </ol>
           <p className="ui-hint" style={{ marginTop: 12 }}>You review every change before anything is saved. Account numbers are never stored.</p>
         </>
@@ -156,10 +157,28 @@ export function HoldingsImport({ sectors, lastUpload, onClose }: {
           onAccount={i => file && preview(file, i)} busy={busy !== ''} last={waiting.length === 0} />
       ) : plan.kind === 'closed' ? (
         <ClosedPreview plan={plan} sales={sales} setSales={setSales} onAccount={i => file && preview(file, i)} busy={busy !== ''} />
-      ) : (
+      ) : plan.kind === 'dates' ? (
         <DatesPreview plan={plan} dates={dates} setDates={setDates} />
+      ) : (
+        <ValuesPreview plan={plan} />
       )}
     </Modal>
+  )
+}
+
+/** The fund's value on past days, for the performance chart. */
+function ValuesPreview({ plan }: { plan: ValuesPlan }) {
+  return (
+    <div>
+      <div className="import-summary">
+        <span><strong>Fund values</strong> for {plan.days.toLocaleString('en-US')} days</span>
+        <span>{day(plan.first.date)} – {day(plan.last.date)}</span>
+      </div>
+      <p className="ui-small" style={{ lineHeight: 1.6 }}>
+        {money(plan.first.value, true)} on {day(plan.first.date)}, {money(plan.last.value, true)} on {day(plan.last.date)}. These fill in the performance chart and don’t change any holdings.
+        {plan.replaced > 0 && ` ${plan.replaced.toLocaleString('en-US')} of these days already have a value, which the file replaces.`}
+      </p>
+    </div>
   )
 }
 

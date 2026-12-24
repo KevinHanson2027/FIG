@@ -5,13 +5,13 @@ import { assertMember } from '@/lib/auth'
 import { PORTFOLIO_EDITORS } from '@/lib/roles'
 import { createClient } from '@/lib/supabase/server'
 import { getSectors, getSettings } from '@/lib/data'
-import { getSecurityInfo } from '@/lib/market'
-import { loadClosedTrades } from '@/lib/holdings'
+import { getHistory, getSecurityInfo } from '@/lib/market'
+import { loadClosedTrades, loadSnapshots } from '@/lib/holdings'
 import { withoutSale, type SoldHolding } from '@/lib/closed'
 import { money, todayET } from '@/lib/format'
 import { purchasesOf, samePurchases, type PurchaseBook } from '@/lib/purchases'
 import {
-  normalizeSymbol, planClosed, planDates, planPositions, readFidelityFile,
+  normalizeSymbol, planClosed, planDates, planPositions, planValues, readFidelityFile,
   type ClosedFile, type CurrentHolding, type DatesFile, type ImportChoices, type ImportPlan, type PositionFields, type PositionsFile,
 } from '@/lib/fidelity'
 
@@ -95,6 +95,7 @@ export async function previewHoldingsImport(input: Input): Promise<PreviewResult
     const { supabase, file, current } = await prepare(input)
     if (file.kind === 'dates') return { ok: true, plan: planDates(file, current, (await getSettings()).portfolio.purchases) }
     if (file.kind === 'closed') return { ok: true, plan: (await closedPlan(file, input.account, current, supabase)).plan }
+    if (file.kind === 'values') return { ok: true, plan: planValues(file, (await loadSnapshots()).map(s => s.snapshot_date), todayET()) }
     const { plan } = await positionsPlan(file, input.account, current)
     return { ok: true, plan }
   } catch (e) {
@@ -154,6 +155,22 @@ export async function applyHoldingsImport(input: Input & { choices?: ImportChoic
       }
       revalidatePath('/portal', 'layout')
       return { ok: true, message: `Updated purchase dates for ${changed} holding${changed === 1 ? '' : 's'}.` }
+    }
+
+    if (file.kind === 'values') {
+      const plan = planValues(file, [], today)
+      const spy = await getHistory('SPY', '10y', true)
+      if (!spy) return { ok: false, error: 'Market data didn’t load. Try again in a minute.' }
+      const close = new Map(spy.dates.map((d, i) => [d, spy.closes[i]]))
+      const values = file.days.filter(d => d.date <= today).map(d => ({
+        snapshot_date: d.date, total_value: d.value, invested_value: Math.round((d.value - d.cash) * 100) / 100, cash: d.cash, benchmark_close: close.get(d.date) ?? null,
+      }))
+      for (let i = 0; i < values.length; i += 500) {
+        const { error } = await supabase.from('portfolio_snapshots').upsert(values.slice(i, i + 500), { onConflict: 'snapshot_date' })
+        if (error) return { ok: false, error: friendly(error.message) }
+      }
+      revalidatePath('/portal', 'layout')
+      return { ok: true, message: `Added the fund’s value on ${plan.days.toLocaleString('en-US')} days.` }
     }
 
     if (file.kind === 'closed') {

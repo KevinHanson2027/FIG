@@ -186,7 +186,10 @@ export type DatesFile = {
 export type ClosedSymbol = { symbol: string; description: string; cost: number; proceeds: number }
 export type ClosedFile = { kind: 'closed'; asOf: AsOf; accounts: { label: string; symbols: ClosedSymbol[] }[] }
 
-export type FidelityFile = PositionsFile | DatesFile | ClosedFile
+/** The fund's value on past days, from a spreadsheet with Date and Value columns. Oldest first. */
+export type ValuesFile = { kind: 'values'; days: { date: string; value: number; cash: number }[] }
+
+export type FidelityFile = PositionsFile | DatesFile | ClosedFile | ValuesFile
 
 const norm = (s: string) => s.toLowerCase().replace(/\((\$|%)\)/g, '').replace(/[^a-z0-9]+/g, ' ').trim()
 
@@ -210,7 +213,11 @@ export function readFidelityFile(text: string, filename = ''): FidelityFile | nu
   for (let i = 0; i < Math.min(rows.length, 40); i++) {
     const { names, find } = columns(rows[i])
     const symbol = find('symbol', 'ticker', /\bsymbol\b/, /\bticker\b/)
-    if (symbol < 0) continue
+    if (symbol < 0) {
+      const date = find('date'), value = find('value', 'fund value', 'total value')
+      if (date >= 0 && value >= 0) return readValues(rows.slice(i + 1), date, value, find('cash'))
+      continue
+    }
     const action = find('action')
     if (action < 0 && names.includes('proceeds') && find('cost basis', 'cost') >= 0) return readClosed(rows, i, filename)
     const acquired = find(/\b(acquired|acquisition|bought|purchased?)\b/)
@@ -221,6 +228,15 @@ export function readFidelityFile(text: string, filename = ''): FidelityFile | nu
     if (dateCol >= 0 && dateCol !== symbol) return readDates(rows, i, symbol, dateCol, action)
   }
   return null
+}
+
+function readValues(rows: string[][], dateCol: number, valueCol: number, cashCol: number): ValuesFile {
+  const days = new Map<string, ValuesFile['days'][number]>()
+  for (const row of rows) {
+    const date = parseDate(row[dateCol]), value = parseNumber(row[valueCol])
+    if (date && value && value > 0) days.set(date, { date, value: round(value, 2), cash: round((cashCol >= 0 && parseNumber(row[cashCol])) || 0, 2) })
+  }
+  return { kind: 'values', days: [...days.values()].sort((a, b) => a.date.localeCompare(b.date)) }
 }
 
 function readAsOf(rows: string[][], filename: string): AsOf {
@@ -538,7 +554,18 @@ export type ClosedPlan = {
   partial: boolean
 }
 
-export type ImportPlan = PositionsPlan | DatesPlan | ClosedPlan
+type FundDay = { date: string; value: number }
+/** `replaced`: days the portal already has a value for. */
+export type ValuesPlan = { kind: 'values'; days: number; first: FundDay; last: FundDay; replaced: number }
+
+export function planValues(file: ValuesFile, saved: string[], today: string): ValuesPlan {
+  const days = file.days.filter(d => d.date <= today)
+  if (!days.length) throw new Error('No days with a value found in this file.')
+  const have = new Set(saved)
+  return { kind: 'values', days: days.length, first: days[0], last: days[days.length - 1], replaced: days.filter(d => have.has(d.date)).length }
+}
+
+export type ImportPlan = PositionsPlan | DatesPlan | ClosedPlan | ValuesPlan
 
 /** Choices made in the preview. The server re-reads the file and re-plans, so
  *  only these decisions travel from the browser, never the numbers. */

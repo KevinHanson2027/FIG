@@ -25,6 +25,7 @@ export type MarketSnapshot = {
   economy: Indicator[]
   /** The quotes behind the lines, so the browser can keep them live. */
   quotes: Record<string, Quote>
+  /** The S&P 500 as SPY with its dividends, like the performance chart. */
   spxNow: number | null
   spxYearStart: number | null
 }
@@ -33,9 +34,9 @@ export type MarketSnapshot = {
 export async function getMarketSnapshot(): Promise<MarketSnapshot> {
   const year = Number(todayET().slice(0, 4))
   const [quotes, economy, spx] = await Promise.all([
-    getQuotes([...WALL_ST.map(s => s[0]), ...HARD_ASSETS.map(s => s[0])]),
+    getQuotes(['SPY', ...WALL_ST.map(s => s[0]), ...HARD_ASSETS.map(s => s[0])]),
     getEconomy(),
-    getHistory('^GSPC', '1y', true),
+    getHistory('SPY', '2y'),
   ])
   const line = (symbol: string, label: string, unit: MarketLine['unit']) => toLine(quotes, symbol, label, unit)
   let spxYearStart: number | null = null
@@ -45,7 +46,7 @@ export async function getMarketSnapshot(): Promise<MarketSnapshot> {
     assets: HARD_ASSETS.map(([s, l, u]) => line(s, l, u)),
     economy,
     quotes,
-    spxNow: quotes['^GSPC']?.price ?? (spx ? spx.closes[spx.closes.length - 1] : null),
+    spxNow: quotes.SPY?.price ?? (spx ? spx.closes[spx.closes.length - 1] : null),
     spxYearStart,
   }
 }

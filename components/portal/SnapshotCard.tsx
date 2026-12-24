@@ -73,11 +73,11 @@ export function SnapshotCard({ market, bases, canEdit, year }: {
   year: number
 }) {
   const portfolio = usePortfolio()
-  const symbols = useMemo(() => [...market.wallSt, ...market.assets].map(l => l.symbol), [market])
+  const symbols = useMemo(() => ['SPY', ...[...market.wallSt, ...market.assets].map(l => l.symbol)], [market])
   const quotes = useLiveQuotes(symbols, market.quotes)
   const wallSt = market.wallSt.map(l => withQuote(l, quotes[l.symbol.toUpperCase()]))
   const assets = market.assets.map(l => withQuote(l, quotes[l.symbol.toUpperCase()]))
-  const k = fundKpis(portfolio, bases, quotes['^GSPC']?.price ?? market.spxNow)
+  const k = fundKpis(portfolio, bases, quotes.SPY?.price ?? market.spxNow)
   const offline = portfolio.unpriced + portfolio.fallbackPriced
 
   return (

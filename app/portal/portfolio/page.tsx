@@ -6,10 +6,10 @@ import { requireMember } from '@/lib/auth'
 import { PORTFOLIO_EDITORS } from '@/lib/roles'
 import { createClient } from '@/lib/supabase/server'
 import { getSectors, getSettings } from '@/lib/data'
-import { loadClosedTrades, loadPortfolio, sameMoneyInSpy } from '@/lib/holdings'
+import { loadClosedTrades, loadPortfolio, loadSnapshots, sameMoneyInSpy } from '@/lib/holdings'
 import { withoutSale, type SoldHolding } from '@/lib/closed'
 import { loadSectorMixes } from '@/lib/benchmark'
-import { getNews, getQuotes } from '@/lib/market'
+import { getHistory, getNews, getQuotes } from '@/lib/market'
 import { day, priceTime, stamp, todayET } from '@/lib/format'
 import type { FidelitySync, Holding, Snapshot } from '@/lib/types'
 import { Card, Notice, PageHeader } from '@/components/portal/ui'
@@ -153,12 +153,7 @@ export default async function PortfolioPage({ searchParams }: { searchParams: { 
     )
   }
 
-  const supabase = await createClient()
-  const [{ data: snapshotRows }, settings] = await Promise.all([
-    supabase.from('portfolio_snapshots').select('*').order('snapshot_date'),
-    getSettings(),
-  ])
-  const snapshots = (snapshotRows ?? []) as Snapshot[]
+  const [snapshots, settings] = await Promise.all([loadSnapshots(), getSettings()])
 
   return (
     <LivePortfolio seed={seed}>
@@ -201,10 +196,16 @@ async function IndexSection({ holdings }: { holdings: Holding[] }) {
 }
 
 async function Performance({ snapshots }: { snapshots: Snapshot[] }) {
-  const history: DayValue[] = snapshots.map(s => ({
-    date: s.snapshot_date, fund: Number(s.total_value), spy: s.benchmark_close === null ? null : Number(s.benchmark_close),
-  }))
-  return <PerformanceCard history={history} quotes={await getQuotes(['SPY'])} />
+  // The fund's value includes the dividends it was paid, so the S&P 500 gets its own too. If they don't load, SPY's saved price stands in.
+  const [quotes, spy] = await Promise.all([getQuotes(['SPY']), getHistory('SPY', '10y')])
+  const closes = spy && new Map(spy.dates.map((d, i) => [d, spy.closes[i]]))
+  let last: number | null = null
+  const history: DayValue[] = snapshots.map(s => {
+    const close = closes ? closes.get(s.snapshot_date) : s.benchmark_close
+    last = close ? Number(close) : last // a holiday keeps the day before's
+    return { date: s.snapshot_date, fund: Number(s.total_value), spy: last }
+  })
+  return <PerformanceCard history={history} quotes={quotes} dividends={spy !== null} />
 }
 
 /** Headlines about every stock FIG owns, with a button for each sector. */
