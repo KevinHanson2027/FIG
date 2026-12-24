@@ -43,7 +43,7 @@ export const PAGES: PageConfig[] = [
       },
       {
         title: 'Facts & Figures', fields: [
-          { key: 'stat_1_value', label: 'Stat 1 — Number',  type: 'text', default: '$230K+' },
+          { key: 'stat_1_value', label: 'Stat 1 — Number',  type: 'text', default: '$270K+' },
           { key: 'stat_1_label', label: 'Stat 1 — Label',   type: 'text', default: 'Assets Under Management' },
           { key: 'stat_2_value', label: 'Stat 2 — Number',  type: 'text', default: '60+' },
           { key: 'stat_2_label', label: 'Stat 2 — Label',   type: 'text', default: 'Active Members' },
@@ -54,7 +54,7 @@ export const PAGES: PageConfig[] = [
       {
         title: 'About FIG Section', fields: [
           { key: 'about_title', label: 'Heading',  type: 'text',     default: 'About FIG' },
-          { key: 'about_text',  label: 'Body',     type: 'textarea', default: "Discover the Fairfield Investment Group's mission, history, and vision. Learn how we provide unparalleled hands-on portfolio management experience, educational resources, and professional development opportunities to prepare students for successful careers in finance." },
+          { key: 'about_text',  label: 'Body',     type: 'textarea', default: "Discover the Fairfield Investment Group's history, mission, and values. Learn how we provide unparalleled hands-on portfolio management experience, educational resources, and professional development opportunities to prepare students for successful careers in finance." },
           { key: 'about_btn',   label: 'Button',   type: 'text',     default: 'Learn More' },
           { key: 'about_image', label: 'Photo',    type: 'image',    default: '/Website Assets/Home/IEX Trip.jpeg' },
         ],
@@ -69,7 +69,7 @@ export const PAGES: PageConfig[] = [
       {
         title: 'Our Holdings Section', fields: [
           { key: 'holdings_title', label: 'Heading', type: 'text',     default: 'Our Holdings', hint: 'The carousel beside this text shows stocks from the portfolio, picked at random on every visit.' },
-          { key: 'holdings_text',  label: 'Body',    type: 'textarea', default: 'See exactly how the Fairfield Investment Group manages its real-capital portfolio. This page provides full transparency into our current investments, including real-time performance data, asset allocation, and the rationale behind our investment decisions.' },
+          { key: 'holdings_text',  label: 'Body',    type: 'textarea', default: "See every holding in the Fairfield Investment Group's real-capital portfolio, organized by sector, with current stock prices." },
           { key: 'holdings_btn',   label: 'Button',  type: 'text',     default: 'View Holdings' },
         ],
       },
@@ -279,7 +279,7 @@ In-person interview with a Portfolio Manager`,
           {
             key: 'offer_items', label: 'Offer Items (one per line)', type: 'textarea',
             hint: 'Each line becomes a bullet. Use "Bold Label: description" format.',
-            default: `Hands-On Experience: Manage a live portfolio worth over $250K+ contributing to real investment decisions that drive our fund's performance.
+            default: `Hands-On Experience: Manage a live portfolio worth over $270K, contributing to real investment decisions that drive our fund's performance.
 Professional Development: Learn critical skills in financial modeling, analysis, and presentation under the guidance of experienced portfolio managers.
 Exclusive Career & Networking Opportunities: Access alumni mentorship, internship pipelines, and recruiting events with leading financial firms.`,
           },

@@ -47,9 +47,9 @@ export default async function HomePage() {
         <h2>Facts &amp; Figures</h2>
         <div className="facts-grid">
           {[
-            { v: c('stat_1_value', '$230K+'), l: c('stat_1_label', 'Assets Under Management') },
-            { v: c('stat_2_value', '60+'),    l: c('stat_2_label', 'Active Members') },
-            { v: c('stat_3_value', '8'),      l: c('stat_3_label', 'Investment Sectors') },
+            { v: c('stat_1_value'), l: c('stat_1_label') },
+            { v: c('stat_2_value'), l: c('stat_2_label') },
+            { v: c('stat_3_value'), l: c('stat_3_label') },
           ].map(s => (
             <div key={s.l} className="fact-box">
               <h3>{s.v}</h3>
@@ -63,7 +63,7 @@ export default async function HomePage() {
         <div className="info-content">
           <div className="info-text">
             <h2>{c('about_title', 'About FIG')}</h2>
-            <p>{c('about_text', "Discover the Fairfield Investment Group's mission, history, and vision.")}</p>
+            <p>{c('about_text')}</p>
             <Link href="/about" className="btn">{c('about_btn', 'Learn More')}</Link>
           </div>
           <div className="info-image">
@@ -92,7 +92,7 @@ export default async function HomePage() {
         <div className="info-content">
           <div className="info-text">
             <h2>{c('holdings_title', 'Our Holdings')}</h2>
-            <p>{c('holdings_text', 'See exactly how the Fairfield Investment Group manages its real-capital portfolio.')}</p>
+            <p>{c('holdings_text')}</p>
             <Link href="/holdings" className="btn">{c('holdings_btn', 'View Holdings')}</Link>
           </div>
           {stocks.length > 0 && <Carousel label="Some of our holdings" slides={stocks.map((slide, i) => <HoldingTiles key={i} stocks={slide} />)} />}
